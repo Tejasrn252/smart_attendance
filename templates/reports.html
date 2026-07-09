@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="app-shell">
+  <div class="page-wrap space-y-6">
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">Reports</p>
+        <h1 class="page-title">Attendance Reports</h1>
+      </div>
+      <a href="{{ url_for('dashboard') }}" class="btn-secondary">Back to dashboard</a>
+    </div>
+
+    <section class="panel-card">
+      <form method="get" class="flex flex-col gap-3 md:flex-row md:items-end">
+        <div class="flex-1">
+          <label class="mb-2 block text-sm font-medium text-slate-300">Filter by date</label>
+          <input type="date" name="date" value="{{ selected_date }}" title="Filter attendance by date" class="form-input">
+        </div>
+        <button type="submit" class="btn-primary">Filter</button>
+        <a class="btn-secondary" href="{{ url_for('export_reports', date=selected_date) }}">Export CSV</a>
+      </form>
+    </section>
+
+    <div class="grid gap-4 md:grid-cols-2">
+      <div class="stat-card"><div class="stat-label">Total Marked</div><div class="stat-value">{{ total_marked }}</div></div>
+      <div class="stat-card"><div class="stat-label">Unique Students</div><div class="stat-value">{{ unique_students }}</div></div>
+    </div>
+
+    <section class="panel-card">
+      <div class="table-shell">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Student ID</th>
+              <th>Admin ID</th>
+              <th>Date</th>
+              <th>Marked At</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in attendance_rows %}
+            <tr>
+              <td class="text-white">{{ row.student_id }}</td>
+              <td class="text-slate-300">{{ row.admin_id }}</td>
+              <td class="text-slate-300">{{ row.attendance_date }}</td>
+              <td class="text-slate-300">{{ row.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-slate-400">No records found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

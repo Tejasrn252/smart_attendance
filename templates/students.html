@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="app-shell">
+  <div class="page-wrap space-y-6">
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">Student Management</p>
+        <h1 class="page-title">Students</h1>
+      </div>
+      <a href="{{ url_for('dashboard') }}" class="btn-secondary">Back to dashboard</a>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-3">
+      <section class="panel-card lg:col-span-1">
+        <h2 class="section-title">Add Student</h2>
+        <form method="post" class="mt-4 space-y-4">
+          <input name="name" class="form-input" placeholder="Student name" required>
+          <input name="roll_no" class="form-input" placeholder="Roll number" required>
+          <button type="submit" class="btn-primary w-full">Save Student</button>
+        </form>
+      </section>
+
+      <section class="panel-card lg:col-span-2">
+        <h2 class="section-title">Registered Students</h2>
+        <div class="table-shell">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Roll No</th>
+                <th>Face</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for student in students %}
+              <tr>
+                <td class="text-white">{{ student.name }}</td>
+                <td class="text-slate-300">{{ student.roll_no }}</td>
+                <td>
+                  <div class="flex flex-col gap-2">
+                    <span class="status-pill">{{ student.enrollment_status }}</span>
+                    <span class="text-xs text-slate-400">{{ student.sample_count }} sample{{ '' if student.sample_count == 1 else 's' }}</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="flex flex-wrap gap-2">
+                    <a class="status-pill" href="{{ url_for('enroll_student', student_id=student.id) }}">Enroll Face</a>
+                    <a class="status-pill" href="{{ url_for('edit_student', student_id=student.id) }}">Edit</a>
+                    <form method="post" action="{{ url_for('delete_student', student_id=student.id) }}" onsubmit="return confirm('Delete this student and all related attendance data?');">
+                      <button type="submit" class="status-pill border-rose-400/20 bg-rose-400/10 text-rose-200">Delete</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-slate-400">No students added yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="app-shell">
+  <div class="page-wrap space-y-6">
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">Face Enrollment</p>
+        <h1 class="page-title">{{ student.name }} <span class="text-slate-400">({{ student.roll_no }})</span></h1>
+      </div>
+      <a href="{{ url_for('students') }}" class="btn-secondary">Back to students</a>
+    </div>
+
+    <div class="grid gap-6 xl:grid-cols-2">
+      <section class="panel-card">
+        <div class="flex items-center justify-between">
+          <h2 class="section-title">Camera Preview</h2>
+          <span id="sample-count" class="status-pill">{{ sample_count }} samples</span>
+        </div>
+        <div class="camera-frame">
+          <img src="{{ url_for('enroll_feed', student_id=student.id) }}" alt="Camera feed">
+        </div>
+      </section>
+
+      <section class="panel-card space-y-4">
+        <div>
+          <h2 class="section-title">Enrollment Steps</h2>
+          <p class="mt-2 text-sm text-slate-300">Capture 8 to 12 samples with good lighting, then train the model.</p>
+        </div>
+
+        <div class="grid gap-3 text-sm text-slate-300">
+          <div class="info-tile">1. Keep your face centered.</div>
+          <div class="info-tile">2. Capture samples with small head movements.</div>
+          <div class="info-tile">3. Click Train Model after enough samples.</div>
+        </div>
+
+        <div class="flex flex-wrap gap-3">
+          <button id="capture-btn" type="button" class="btn-primary">Capture Sample</button>
+          <button id="train-btn" type="button" class="btn-secondary">Train Model</button>
+        </div>
+
+        <div id="status" class="info-tile text-sm text-slate-300">{{ 'Model is ready.' if model_ready else 'Model not trained yet.' }}</div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  const captureBtn = document.getElementById('capture-btn');
+  const trainBtn = document.getElementById('train-btn');
+  const status = document.getElementById('status');
+  const sampleCount = document.getElementById('sample-count');
+
+  captureBtn.addEventListener('click', async () => {
+    captureBtn.disabled = true;
+    const response = await fetch('{{ url_for('capture_enrollment_sample', student_id=student.id) }}', { method: 'POST' });
+    const data = await response.json();
+    status.textContent = data.message;
+    if (data.ok && data.sample_count !== undefined) {
+      sampleCount.textContent = `${data.sample_count} samples`;
+    }
+    captureBtn.disabled = false;
+  });
+
+  trainBtn.addEventListener('click', async () => {
+    trainBtn.disabled = true;
+    const response = await fetch('{{ url_for('train_recognition_model', student_id=student.id) }}', { method: 'POST' });
+    const data = await response.json();
+    status.textContent = data.message;
+    trainBtn.disabled = false;
+  });
+</script>
+{% endblock %}

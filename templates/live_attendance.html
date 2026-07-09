@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="app-shell">
+  <div class="page-wrap space-y-6">
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">Live Attendance</p>
+        <h1 class="page-title">Mark Attendance</h1>
+      </div>
+      <a href="{{ url_for('dashboard') }}" class="btn-secondary">Back to dashboard</a>
+    </div>
+
+    <div class="grid gap-6 xl:grid-cols-2">
+      <section class="panel-card">
+        <h2 class="section-title">Live Camera</h2>
+        <div class="camera-frame">
+          <img src="{{ url_for('live_feed') }}" alt="Live camera feed">
+        </div>
+      </section>
+
+      <section class="panel-card space-y-4">
+        <h2 class="section-title">Current Detection</h2>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="info-tile">
+            <div class="text-xs uppercase tracking-[0.2em] text-slate-400">Face</div>
+            <div id="face-found" class="mt-2 text-lg font-semibold text-white">{{ 'Found' if state.face_found else 'Searching' }}</div>
+          </div>
+          <div class="info-tile">
+            <div class="text-xs uppercase tracking-[0.2em] text-slate-400">Blinks</div>
+            <div id="blink-count" class="mt-2 text-lg font-semibold text-white">{{ state.blink_count }}</div>
+          </div>
+        </div>
+        <div class="grid gap-3 text-sm text-slate-300">
+          <div class="info-tile"><span class="text-slate-400">Name:</span> <span id="name">{{ state.name }}</span></div>
+          <div class="info-tile"><span class="text-slate-400">Roll No:</span> <span id="roll-no">{{ state.roll_no }}</span></div>
+          <div class="info-tile"><span class="text-slate-400">Confidence:</span> <span id="confidence">{{ state.confidence or '-' }}</span></div>
+          <div class="info-tile"><span class="text-slate-400">Liveness:</span> <span id="live">{{ 'Passed' if state.live else 'Waiting' }}</span></div>
+          <div id="message" class="info-tile text-slate-200">{{ state.message }}</div>
+          <div id="action-message" class="info-tile hidden text-slate-200"></div>
+        </div>
+
+        <button id="mark-btn" type="button" class="btn-primary disabled:cursor-not-allowed disabled:opacity-50">Mark Present</button>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  const nameEl = document.getElementById('name');
+  const rollNoEl = document.getElementById('roll-no');
+  const confidenceEl = document.getElementById('confidence');
+  const liveEl = document.getElementById('live');
+  const messageEl = document.getElementById('message');
+  const actionMessageEl = document.getElementById('action-message');
+  const markBtn = document.getElementById('mark-btn');
+  let actionMessagePinnedUntil = 0;
+
+  function showActionMessage(message, ok = true) {
+    actionMessageEl.textContent = message;
+    actionMessageEl.classList.remove('hidden', 'border-rose-400/30', 'bg-rose-500/10', 'text-rose-100', 'border-emerald-400/30', 'bg-emerald-500/10', 'text-emerald-100');
+    actionMessageEl.classList.add(ok ? 'border-emerald-400/30' : 'border-rose-400/30', ok ? 'bg-emerald-500/10' : 'bg-rose-500/10', ok ? 'text-emerald-100' : 'text-rose-100');
+    actionMessagePinnedUntil = Date.now() + 6000;
+  }
+
+  async function refreshStatus() {
+    const response = await fetch('{{ url_for('live_status') }}');
+    if (response.redirected) {
+      window.location.href = response.url;
+      return;
+    }
+    const data = await response.json();
+    document.getElementById('face-found').textContent = data.face_found ? 'Found' : 'Searching';
+    document.getElementById('blink-count').textContent = data.blink_count;
+    nameEl.textContent = data.name || '-';
+    rollNoEl.textContent = data.roll_no || '-';
+    confidenceEl.textContent = data.confidence ?? '-';
+    liveEl.textContent = data.live ? 'Passed' : 'Waiting';
+    messageEl.textContent = data.marked_today ? 'Attendance already marked for this student today.' : (data.message || '');
+    markBtn.disabled = !data.live || !data.student_id || data.marked_today;
+    markBtn.textContent = data.marked_today ? 'Already Marked Today' : 'Mark Present';
+    if (Date.now() > actionMessagePinnedUntil) {
+      actionMessageEl.classList.add('hidden');
+    }
+  }
+
+  markBtn.addEventListener('click', async () => {
+    markBtn.disabled = true;
+    try {
+      const response = await fetch('{{ url_for('live_mark') }}', { method: 'POST' });
+      if (response.redirected) {
+        window.location.href = response.url;
+        return;
+      }
+      const data = await response.json();
+      showActionMessage(data.message || 'Unable to mark attendance.', data.ok);
+      await refreshStatus();
+    } catch (error) {
+      showActionMessage('Unable to mark attendance. Please try again.', false);
+    }
+  });
+
+  setInterval(refreshStatus, 1500);
+  refreshStatus();
+</script>
+{% endblock %}

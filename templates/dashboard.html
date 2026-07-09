@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="flex min-h-screen">
+  <aside class="hidden w-72 border-r border-white/10 bg-slate-950/75 px-6 py-8 backdrop-blur-xl lg:block">
+    <div class="brand-mark">
+      <span class="brand-mark-dot"></span>
+      Smart Attendance
+    </div>
+    <nav class="mt-10 space-y-3 text-sm">
+      <a class="nav-link active" href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a class="nav-link" href="{{ url_for('students') }}">Students</a>
+      <a class="nav-link" href="{{ url_for('attendance') }}">Attendance</a>
+      <a class="nav-link" href="{{ url_for('reports') }}">Reports</a>
+      <a class="nav-link" href="{{ url_for('logout') }}">Logout</a>
+    </nav>
+  </aside>
+
+  <main class="flex-1 app-shell">
+    <div class="page-wrap space-y-6">
+      <div class="page-header">
+        <div>
+          <p class="eyebrow">Welcome back, {{ current_user.username }}</p>
+          <h1 class="page-title">Dashboard</h1>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <a href="{{ url_for('students') }}" class="btn-primary">Add Students</a>
+          <a href="{{ url_for('live_attendance') }}" class="btn-secondary">Live Attendance</a>
+          <a href="{{ url_for('reports') }}" class="btn-secondary">Reports</a>
+        </div>
+      </div>
+
+      <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div class="stat-card"><div class="stat-label">Total Students</div><div id="total-students" class="stat-value">{{ total_students }}</div></div>
+        <div class="stat-card"><div class="stat-label">Present Today</div><div id="present-today" class="stat-value">{{ present_today }}</div></div>
+        <div class="stat-card"><div class="stat-label">Attendance Rate</div><div id="attendance-rate" class="stat-value">{{ attendance_rate }}%</div></div>
+        <div class="stat-card"><div class="stat-label">Attendance Rows</div><div id="total-sessions" class="stat-value">{{ total_sessions }}</div></div>
+      </div>
+
+      <div class="grid gap-6 xl:grid-cols-2">
+        <section class="panel-card">
+          <div class="flex items-center justify-between">
+            <h2 class="section-title">Students</h2>
+            <a href="{{ url_for('students') }}" class="text-action text-sm">Manage</a>
+          </div>
+          <div class="table-shell">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Roll No</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for student in students %}
+                <tr>
+                  <td class="text-white">{{ student.name }}</td>
+                  <td class="text-slate-300">{{ student.roll_no }}</td>
+                  <td><span class="status-pill">Ready</span></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3" class="text-center text-slate-400">No students added yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <div class="flex items-center justify-between">
+            <h2 class="section-title">Recent Attendance</h2>
+            <a href="{{ url_for('attendance') }}" class="text-action text-sm">View all</a>
+          </div>
+          <div class="mt-4 space-y-3">
+            {% for item in recent_attendance %}
+            <div class="info-tile">
+              <div class="text-white">Student ID {{ item.student_id }}</div>
+              <div class="text-sm text-slate-300">{{ item.attendance_date }} | {{ item.created_at.strftime('%H:%M') }}</div>
+            </div>
+            {% else %}
+            <div class="info-tile text-slate-400">No attendance marked yet.</div>
+            {% endfor %}
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  async function refreshDashboardStats() {
+    const response = await fetch('{{ url_for('dashboard_stats') }}');
+    const data = await response.json();
+    document.getElementById('total-students').textContent = data.total_students;
+    document.getElementById('present-today').textContent = data.present_today;
+    document.getElementById('attendance-rate').textContent = `${data.attendance_rate}%`;
+    document.getElementById('total-sessions').textContent = data.total_sessions;
+  }
+
+  setInterval(refreshDashboardStats, 5000);
+</script>
+{% endblock %}

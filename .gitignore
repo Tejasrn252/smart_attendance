@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Flask / local environment
+.env
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated attendance data
+data/faces/
+data/model/
+
+# Logs
+*.log
+server.err.log
+server.log
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

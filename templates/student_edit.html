@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="app-shell">
+  <div class="mx-auto max-w-3xl space-y-6">
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">Edit Student</p>
+        <h1 class="page-title">{{ student.name }}</h1>
+      </div>
+      <a href="{{ url_for('students') }}" class="btn-secondary">Back to students</a>
+    </div>
+
+    <section class="panel-card">
+      <form method="post" class="space-y-4">
+        <div>
+          <label class="mb-2 block text-sm font-medium text-slate-300">Student name</label>
+          <input name="name" value="{{ student.name }}" title="Student name" placeholder="Student name" class="form-input" required>
+        </div>
+        <div>
+          <label class="mb-2 block text-sm font-medium text-slate-300">Roll number</label>
+          <input name="roll_no" value="{{ student.roll_no }}" title="Roll number" placeholder="Roll number" class="form-input" required>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <button type="submit" class="btn-primary">Save Changes</button>
+          <a href="{{ url_for('students') }}" class="btn-secondary">Cancel</a>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

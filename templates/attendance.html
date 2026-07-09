@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="app-shell">
+  <div class="page-wrap space-y-6">
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">Attendance Records</p>
+        <h1 class="page-title">Attendance</h1>
+      </div>
+      <a href="{{ url_for('dashboard') }}" class="btn-secondary">Back to dashboard</a>
+    </div>
+
+    <section class="panel-card">
+      <div class="flex items-center justify-between">
+        <h2 class="section-title">All Records</h2>
+        <div class="flex gap-3">
+          <a class="status-pill" href="{{ url_for('live_attendance') }}">Open Live Camera</a>
+          <a class="status-pill" href="{{ url_for('reports') }}">Reports</a>
+        </div>
+      </div>
+      <div class="table-shell">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Student ID</th>
+              <th>Admin ID</th>
+              <th>Date</th>
+              <th>Marked At</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in attendance_rows %}
+            <tr>
+              <td class="text-white">{{ row.student_id }}</td>
+              <td class="text-slate-300">{{ row.admin_id }}</td>
+              <td class="text-slate-300">{{ row.attendance_date }}</td>
+              <td class="text-slate-300">{{ row.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-slate-400">No records yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

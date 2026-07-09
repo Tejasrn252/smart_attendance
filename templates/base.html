@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title or 'Smart Attendance' }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body class="min-h-screen bg-slate-950 text-slate-100">
+    <div class="bg-grid"></div>
+    <div class="relative z-10 min-h-screen">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="fixed top-4 right-4 z-50 space-y-3">
+            {% for category, message in messages %}
+              <div class="rounded-xl border px-4 py-3 shadow-lg {{ 'border-emerald-400/30 bg-emerald-500/15 text-emerald-100' if category == 'success' else 'border-rose-400/30 bg-rose-500/15 text-rose-100' }}">
+                {{ message }}
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </div>
+  </body>
+</html>

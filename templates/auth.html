@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="auth-page min-h-screen px-4 py-8 sm:px-6 lg:px-10">
+  <div class="mx-auto grid min-h-[calc(100vh-4rem)] w-full max-w-7xl items-center gap-6 lg:grid-cols-2">
+    <section class="auth-hero glass-panel">
+      <div class="flex items-center justify-between gap-4">
+        <div class="brand-mark">
+          <span class="brand-mark-dot"></span>
+          Smart Attendance System
+        </div>
+        <div class="system-pill">Secure Access</div>
+      </div>
+
+      <div class="auth-feature-grid mt-10">
+        <div class="auth-copy">
+          <p class="text-sm font-semibold uppercase text-cyan-200">Biometric Attendance</p>
+          <h1 class="mt-4 max-w-2xl text-5xl font-black leading-[0.95] text-white sm:text-6xl">
+            Face Recognition Attendance
+          </h1>
+          <p class="mt-6 max-w-xl text-lg leading-8 text-slate-300">
+            A refined admin console for fast student check-ins, live recognition, and reliable attendance records.
+          </p>
+        </div>
+
+        <div class="scanner-card auth-scanner-bg" aria-hidden="true">
+          <div class="scanner-frame">
+            <div class="scanner-face">
+              <span></span>
+              <span></span>
+            </div>
+            <div class="scan-line"></div>
+          </div>
+          <div class="scanner-status">
+            <span class="status-dot"></span>
+            Recognition ready
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-10 grid gap-3 sm:grid-cols-3">
+        <div class="metric-tile">
+          <div class="metric-value">Live</div>
+          <div class="metric-label">Camera Mode</div>
+        </div>
+        <div class="metric-tile accent-emerald">
+          <div class="metric-value">LBPH</div>
+          <div class="metric-label">Face Model</div>
+        </div>
+        <div class="metric-tile accent-amber">
+          <div class="metric-value">CSV</div>
+          <div class="metric-label">Reports</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="auth-form-card glass-panel">
+      <div class="mb-9">
+        <p class="text-sm font-semibold uppercase text-cyan-200">{{ 'Admin Setup' if mode == 'register' else 'Welcome Back' }}</p>
+        <h2 class="mt-3 text-3xl font-bold text-white">{{ 'Create Admin Account' if mode == 'register' else 'Admin Login' }}</h2>
+        <p class="mt-3 text-sm leading-6 text-slate-300">{{ 'Create a secure admin profile to begin.' if mode == 'register' else 'Sign in to open the attendance dashboard.' }}</p>
+      </div>
+
+      <form method="post" class="space-y-5">
+        <div>
+          <label class="mb-2 block text-sm font-medium text-slate-300">Username</label>
+          <input name="username" class="auth-input" placeholder="admin" autocomplete="username" required>
+        </div>
+        <div>
+          <label class="mb-2 block text-sm font-medium text-slate-300">Password</label>
+          <input type="password" name="password" class="auth-input" placeholder="Enter password" autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" required>
+        </div>
+        {% if mode == 'register' %}
+        <div>
+          <label class="mb-2 block text-sm font-medium text-slate-300">Confirm Password</label>
+          <input type="password" name="confirm_password" class="auth-input" placeholder="Confirm password" autocomplete="new-password" required>
+        </div>
+        {% endif %}
+        <button type="submit" class="auth-submit">{{ 'Register Admin' if mode == 'register' else 'Login' }}</button>
+      </form>
+
+      <div class="mt-7 text-sm text-slate-300">
+        {% if mode == 'register' %}
+          Already have an account? <a class="font-medium text-cyan-300 hover:text-cyan-200" href="{{ url_for('login') }}">Login here</a>
+        {% else %}
+          No account yet? <a class="font-medium text-cyan-300 hover:text-cyan-200" href="{{ url_for('register') }}">Register here</a>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
