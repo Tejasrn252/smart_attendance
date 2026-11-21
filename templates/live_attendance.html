@@ -1,47 +1,105 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="app-shell">
-  <div class="page-wrap space-y-6">
-    <div class="page-header">
+<div class="page-wrap space-y-6">
+  <div class="page-header">
+    <div>
+      <p class="eyebrow">Real-Time Verification</p>
+      <h1 class="page-title">Live Attendance</h1>
+    </div>
+    <div class="flex items-center gap-3">
+      <a href="{{ url_for('attendance') }}" class="btn-secondary">📋 View Attendance</a>
+      <a href="{{ url_for('dashboard') }}" class="btn-secondary">← Dashboard</a>
+    </div>
+  </div>
+
+  <div class="grid gap-6 xl:grid-cols-12">
+    <!-- Camera Feed Column (7 cols) -->
+    <section class="panel-card xl:col-span-7 flex flex-col justify-between">
       <div>
-        <p class="eyebrow">Live Attendance</p>
-        <h1 class="page-title">Mark Attendance</h1>
-      </div>
-      <a href="{{ url_for('dashboard') }}" class="btn-secondary">Back to dashboard</a>
-    </div>
-
-    <div class="grid gap-6 xl:grid-cols-2">
-      <section class="panel-card">
-        <h2 class="section-title">Live Camera</h2>
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h2 class="section-title">Webcam Stream</h2>
+          </div>
+          <span class="status-pill text-xs">960 x 720 HD</span>
+        </div>
         <div class="camera-frame">
-          <img src="{{ url_for('live_feed') }}" alt="Live camera feed">
+          <img src="{{ url_for('live_feed') }}" alt="Live camera stream" class="w-full h-auto object-cover rounded-xl">
         </div>
-      </section>
+      </div>
+      <div class="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs text-slate-400">
+        <span>Model: OpenCV LBPH Recognizer</span>
+        <span>Anti-Spoofing: Haar Eye Blink Detection</span>
+      </div>
+    </section>
 
-      <section class="panel-card space-y-4">
-        <h2 class="section-title">Current Detection</h2>
-        <div class="grid grid-cols-2 gap-3">
-          <div class="info-tile">
-            <div class="text-xs uppercase tracking-[0.2em] text-slate-400">Face</div>
-            <div id="face-found" class="mt-2 text-lg font-semibold text-white">{{ 'Found' if state.face_found else 'Searching' }}</div>
-          </div>
-          <div class="info-tile">
-            <div class="text-xs uppercase tracking-[0.2em] text-slate-400">Blinks</div>
-            <div id="blink-count" class="mt-2 text-lg font-semibold text-white">{{ state.blink_count }}</div>
-          </div>
-        </div>
-        <div class="grid gap-3 text-sm text-slate-300">
-          <div class="info-tile"><span class="text-slate-400">Name:</span> <span id="name">{{ state.name }}</span></div>
-          <div class="info-tile"><span class="text-slate-400">Roll No:</span> <span id="roll-no">{{ state.roll_no }}</span></div>
-          <div class="info-tile"><span class="text-slate-400">Confidence:</span> <span id="confidence">{{ state.confidence or '-' }}</span></div>
-          <div class="info-tile"><span class="text-slate-400">Liveness:</span> <span id="live">{{ 'Passed' if state.live else 'Waiting' }}</span></div>
-          <div id="message" class="info-tile text-slate-200">{{ state.message }}</div>
-          <div id="action-message" class="info-tile hidden text-slate-200"></div>
+    <!-- Verification HUD & Actions (5 cols) -->
+    <section class="panel-card xl:col-span-5 flex flex-col justify-between space-y-4">
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="section-title">Verification HUD</h2>
+          <!-- Audio chime toggle -->
+          <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+            <input type="checkbox" id="sound-toggle" checked class="accent-cyan-400">
+            <span>🔊 Sound chime</span>
+          </label>
         </div>
 
-        <button id="mark-btn" type="button" class="btn-primary disabled:cursor-not-allowed disabled:opacity-50">Mark Present</button>
-      </section>
-    </div>
+        <!-- Detection Indicators -->
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div class="info-tile">
+            <div class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Face Detection</div>
+            <div id="face-found" class="mt-1 text-base font-bold text-white flex items-center gap-1.5">
+              <span>{{ 'Found ✅' if state.face_found else 'Scanning...' }}</span>
+            </div>
+          </div>
+          <div class="info-tile">
+            <div class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Blinks Detected</div>
+            <div id="blink-count" class="mt-1 text-base font-bold text-cyan-300">{{ state.blink_count }}</div>
+          </div>
+        </div>
+
+        <!-- Student Details -->
+        <div class="space-y-2.5 text-sm">
+          <div class="info-tile flex justify-between items-center py-2.5">
+            <span class="text-slate-400 text-xs">Identified Student:</span>
+            <span id="name" class="font-bold text-white">{{ state.name }}</span>
+          </div>
+          <div class="info-tile flex justify-between items-center py-2.5">
+            <span class="text-slate-400 text-xs">Roll Number:</span>
+            <span id="roll-no" class="font-mono text-cyan-300 text-xs">{{ state.roll_no or '-' }}</span>
+          </div>
+          <div class="info-tile flex justify-between items-center py-2.5">
+            <span class="text-slate-400 text-xs">Match Confidence:</span>
+            <span id="confidence" class="font-mono text-emerald-300 text-xs">{{ state.confidence or '-' }}</span>
+          </div>
+          <div class="info-tile flex justify-between items-center py-2.5">
+            <span class="text-slate-400 text-xs">Liveness Verification:</span>
+            <span id="live" class="font-bold {{ 'text-emerald-300' if state.live else 'text-amber-300' }}">
+              {{ 'Passed ✅' if state.live else 'Waiting for blink...' }}
+            </span>
+          </div>
+          <div id="message" class="info-tile text-center font-medium text-xs text-slate-300 py-3">
+            {{ state.message }}
+          </div>
+          <div id="action-message" class="info-tile hidden text-center font-bold text-xs py-3 border"></div>
+        </div>
+      </div>
+
+      <!-- Controls & Actions -->
+      <div class="space-y-3 pt-2">
+        <!-- Auto-Mark Switch -->
+        <label class="info-tile flex items-center justify-between cursor-pointer py-2.5 px-3">
+          <span class="text-xs font-semibold text-slate-300">⚡ Auto-mark attendance upon verification</span>
+          <input type="checkbox" id="auto-mark-toggle" checked class="w-4 h-4 accent-emerald-400 cursor-pointer">
+        </label>
+
+        <!-- Manual Mark Button -->
+        <button id="mark-btn" type="button" class="btn-primary w-full !text-base !py-3">
+          ✅ Mark Attendance
+        </button>
+      </div>
+    </section>
   </div>
 </div>
 
@@ -53,53 +111,101 @@
   const messageEl = document.getElementById('message');
   const actionMessageEl = document.getElementById('action-message');
   const markBtn = document.getElementById('mark-btn');
+  const autoMarkToggle = document.getElementById('auto-mark-toggle');
+  const soundToggle = document.getElementById('sound-toggle');
+  
   let actionMessagePinnedUntil = 0;
+  let isMarking = false;
+  let lastMarkedStudentId = null;
+
+  // Web Audio chime for feedback
+  function playSuccessChime() {
+    if (!soundToggle.checked) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15); // A5
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.4);
+    } catch(e) {}
+  }
 
   function showActionMessage(message, ok = true) {
     actionMessageEl.textContent = message;
-    actionMessageEl.classList.remove('hidden', 'border-rose-400/30', 'bg-rose-500/10', 'text-rose-100', 'border-emerald-400/30', 'bg-emerald-500/10', 'text-emerald-100');
-    actionMessageEl.classList.add(ok ? 'border-emerald-400/30' : 'border-rose-400/30', ok ? 'bg-emerald-500/10' : 'bg-rose-500/10', ok ? 'text-emerald-100' : 'text-rose-100');
-    actionMessagePinnedUntil = Date.now() + 6000;
+    actionMessageEl.className = 'info-tile text-center font-bold text-xs py-3 border ' +
+      (ok ? 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200' : 'border-rose-400/40 bg-rose-500/20 text-rose-200');
+    actionMessageEl.classList.remove('hidden');
+    actionMessagePinnedUntil = Date.now() + 5000;
+  }
+
+  async function triggerMarkAttendance() {
+    if (isMarking) return;
+    isMarking = true;
+    markBtn.disabled = true;
+    markBtn.textContent = '⏳ Recording attendance...';
+    try {
+      const response = await fetch('{{ url_for("live_mark") }}', { method: 'POST' });
+      if (response.redirected) { window.location.href = response.url; return; }
+      const data = await response.json();
+      showActionMessage(data.message || 'Attendance status updated.', data.ok);
+      if (data.ok && !data.already_marked) {
+        playSuccessChime();
+      }
+      await refreshStatus();
+    } catch (error) {
+      showActionMessage('Unable to mark attendance. Please retry.', false);
+    } finally {
+      isMarking = false;
+    }
   }
 
   async function refreshStatus() {
-    const response = await fetch('{{ url_for('live_status') }}');
-    if (response.redirected) {
-      window.location.href = response.url;
-      return;
-    }
-    const data = await response.json();
-    document.getElementById('face-found').textContent = data.face_found ? 'Found' : 'Searching';
-    document.getElementById('blink-count').textContent = data.blink_count;
-    nameEl.textContent = data.name || '-';
-    rollNoEl.textContent = data.roll_no || '-';
-    confidenceEl.textContent = data.confidence ?? '-';
-    liveEl.textContent = data.live ? 'Passed' : 'Waiting';
-    messageEl.textContent = data.marked_today ? 'Attendance already marked for this student today.' : (data.message || '');
-    markBtn.disabled = !data.live || !data.student_id || data.marked_today;
-    markBtn.textContent = data.marked_today ? 'Already Marked Today' : 'Mark Present';
-    if (Date.now() > actionMessagePinnedUntil) {
-      actionMessageEl.classList.add('hidden');
-    }
+    try {
+      const response = await fetch('{{ url_for("live_status") }}');
+      if (response.redirected) { window.location.href = response.url; return; }
+      const data = await response.json();
+      
+      document.getElementById('face-found').textContent = data.face_found ? 'Found ✅' : 'Scanning...';
+      document.getElementById('blink-count').textContent = data.blink_count;
+      nameEl.textContent = data.name || '-';
+      rollNoEl.textContent = data.roll_no || '-';
+      confidenceEl.textContent = data.confidence !== null ? `${data.confidence}` : '-';
+      liveEl.textContent = data.live ? 'Verified ✅' : 'Waiting for blink...';
+      liveEl.className = 'font-bold ' + (data.live ? 'text-emerald-300' : 'text-amber-300');
+
+      if (data.marked_today) {
+        messageEl.textContent = `✓ ${data.name} is already marked present today.`;
+        messageEl.className = 'info-tile text-center font-semibold text-xs text-emerald-300 py-3 border border-emerald-400/20';
+        markBtn.disabled = true;
+        markBtn.textContent = '✓ Already Marked Today';
+      } else {
+        messageEl.textContent = data.message || 'Align face with camera.';
+        messageEl.className = 'info-tile text-center font-medium text-xs text-slate-300 py-3';
+        markBtn.disabled = !data.live || !data.student_id;
+        markBtn.textContent = '✅ Mark Attendance';
+
+        // Auto-mark trigger if verified
+        if (autoMarkToggle.checked && data.live && data.student_id && !isMarking && lastMarkedStudentId !== data.student_id) {
+          lastMarkedStudentId = data.student_id;
+          triggerMarkAttendance();
+        }
+      }
+
+      if (Date.now() > actionMessagePinnedUntil) {
+        actionMessageEl.classList.add('hidden');
+      }
+    } catch (e) {}
   }
 
-  markBtn.addEventListener('click', async () => {
-    markBtn.disabled = true;
-    try {
-      const response = await fetch('{{ url_for('live_mark') }}', { method: 'POST' });
-      if (response.redirected) {
-        window.location.href = response.url;
-        return;
-      }
-      const data = await response.json();
-      showActionMessage(data.message || 'Unable to mark attendance.', data.ok);
-      await refreshStatus();
-    } catch (error) {
-      showActionMessage('Unable to mark attendance. Please try again.', false);
-    }
-  });
-
-  setInterval(refreshStatus, 1500);
+  markBtn.addEventListener('click', triggerMarkAttendance);
+  setInterval(refreshStatus, 1200);
   refreshStatus();
 </script>
 {% endblock %}

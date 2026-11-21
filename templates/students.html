@@ -1,66 +1,97 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="app-shell">
-  <div class="page-wrap space-y-6">
-    <div class="page-header">
-      <div>
-        <p class="eyebrow">Student Management</p>
-        <h1 class="page-title">Students</h1>
-      </div>
-      <a href="{{ url_for('dashboard') }}" class="btn-secondary">Back to dashboard</a>
+<div class="page-wrap space-y-6">
+  <div class="page-header">
+    <div>
+      <p class="eyebrow">Student Management</p>
+      <h1 class="page-title">Students</h1>
     </div>
+    <a href="{{ url_for('dashboard') }}" class="btn-secondary">← Dashboard</a>
+  </div>
 
-    <div class="grid gap-6 lg:grid-cols-3">
-      <section class="panel-card lg:col-span-1">
-        <h2 class="section-title">Add Student</h2>
-        <form method="post" class="mt-4 space-y-4">
-          <input name="name" class="form-input" placeholder="Student name" required>
-          <input name="roll_no" class="form-input" placeholder="Roll number" required>
-          <button type="submit" class="btn-primary w-full">Save Student</button>
-        </form>
-      </section>
+  <div class="grid gap-6 lg:grid-cols-3">
+    <!-- Add Student Form -->
+    <section class="panel-card lg:col-span-1 h-fit">
+      <h2 class="section-title">Add New Student</h2>
+      <p class="text-xs text-slate-400 mt-1 mb-4">Register student details before face enrollment.</p>
+      <form method="post" class="space-y-4">
+        <div>
+          <label class="mb-1.5 block text-xs font-semibold text-slate-300">Full Name</label>
+          <input name="name" class="form-input" placeholder="e.g. John Doe" required>
+        </div>
+        <div>
+          <label class="mb-1.5 block text-xs font-semibold text-slate-300">Roll Number / Student ID</label>
+          <input name="roll_no" class="form-input" placeholder="e.g. 23BTRCT001" required>
+        </div>
+        <button type="submit" class="btn-primary w-full mt-2">
+          ➕ Register Student
+        </button>
+      </form>
+    </section>
 
-      <section class="panel-card lg:col-span-2">
-        <h2 class="section-title">Registered Students</h2>
-        <div class="table-shell">
+    <!-- Students Table -->
+    <section class="panel-card lg:col-span-2">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="section-title">Registered Students</h2>
+          <p class="text-xs text-slate-400">{{ students|length }} total students registered</p>
+        </div>
+      </div>
+
+      <div class="table-shell">
+        <div class="table-scroll">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Name</th>
+                <th>Student</th>
                 <th>Roll No</th>
-                <th>Face</th>
-                <th>Action</th>
+                <th>Biometric Status</th>
+                <th class="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {% for student in students %}
               <tr>
-                <td class="text-white">{{ student.name }}</td>
-                <td class="text-slate-300">{{ student.roll_no }}</td>
+                <td class="text-white font-medium">{{ student.name }}</td>
+                <td class="text-slate-300 font-mono text-xs">{{ student.roll_no }}</td>
                 <td>
-                  <div class="flex flex-col gap-2">
-                    <span class="status-pill">{{ student.enrollment_status }}</span>
-                    <span class="text-xs text-slate-400">{{ student.sample_count }} sample{{ '' if student.sample_count == 1 else 's' }}</span>
+                  <div class="flex flex-col gap-1">
+                    <span class="status-pill {{ 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300' if 'Trained' in student.enrollment_status else 'border-amber-400/30 bg-amber-500/10 text-amber-300' }}">
+                      {{ student.enrollment_status }}
+                    </span>
+                    <span class="text-[11px] text-slate-400">
+                      {{ student.sample_count }} sample{{ '' if student.sample_count == 1 else 's' }}
+                    </span>
                   </div>
                 </td>
-                <td>
-                  <div class="flex flex-wrap gap-2">
-                    <a class="status-pill" href="{{ url_for('enroll_student', student_id=student.id) }}">Enroll Face</a>
-                    <a class="status-pill" href="{{ url_for('edit_student', student_id=student.id) }}">Edit</a>
-                    <form method="post" action="{{ url_for('delete_student', student_id=student.id) }}" onsubmit="return confirm('Delete this student and all related attendance data?');">
-                      <button type="submit" class="status-pill border-rose-400/20 bg-rose-400/10 text-rose-200">Delete</button>
+                <td class="text-right">
+                  <div class="inline-flex items-center gap-2">
+                    <a class="btn-secondary !min-h-[2rem] !py-1 !px-2.5 !text-xs !rounded-lg" href="{{ url_for('enroll_student', student_id=student.id) }}">
+                      📸 Enroll
+                    </a>
+                    <a class="btn-secondary !min-h-[2rem] !py-1 !px-2.5 !text-xs !rounded-lg" href="{{ url_for('edit_student', student_id=student.id) }}">
+                      ✏️ Edit
+                    </a>
+                    <form method="post" action="{{ url_for('delete_student', student_id=student.id) }}" onsubmit="return confirm('Delete {{ student.name }} and all associated attendance data?');" class="inline">
+                      <button type="submit" class="btn-danger !min-h-[2rem] !py-1 !px-2.5 !text-xs !rounded-lg">
+                        🗑️
+                      </button>
                     </form>
                   </div>
                 </td>
               </tr>
               {% else %}
-              <tr><td colspan="4" class="text-center text-slate-400">No students added yet.</td></tr>
+              <tr>
+                <td colspan="4" class="text-center py-8 text-slate-400">
+                  No students added yet. Use the form on the left to add one.
+                </td>
+              </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
   </div>
 </div>
 {% endblock %}

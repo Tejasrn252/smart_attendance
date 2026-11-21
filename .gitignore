@@ -10,16 +10,18 @@ env/
 
 # Flask / local environment
 .env
-instance/
+instance/*.db
+instance/*.sqlite
+instance/*.sqlite3
 *.db
 *.sqlite
 *.sqlite3
 
-# Generated attendance data
+# Generated attendance data (camera samples & models)
 data/faces/
 data/model/
 
-# Logs
+# Logs & temp files
 *.log
 server.err.log
 server.log

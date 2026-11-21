@@ -1,48 +1,63 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="flex min-h-screen">
-  <aside class="hidden w-72 border-r border-white/10 bg-slate-950/75 px-6 py-8 backdrop-blur-xl lg:block">
-    <div class="brand-mark">
-      <span class="brand-mark-dot"></span>
-      Smart Attendance
+<div class="page-wrap space-y-6">
+  <!-- Header Banner -->
+  <div class="page-header">
+    <div>
+      <p class="eyebrow">Overview & Control</p>
+      <h1 class="page-title">Dashboard</h1>
     </div>
-    <nav class="mt-10 space-y-3 text-sm">
-      <a class="nav-link active" href="{{ url_for('dashboard') }}">Dashboard</a>
-      <a class="nav-link" href="{{ url_for('students') }}">Students</a>
-      <a class="nav-link" href="{{ url_for('attendance') }}">Attendance</a>
-      <a class="nav-link" href="{{ url_for('reports') }}">Reports</a>
-      <a class="nav-link" href="{{ url_for('logout') }}">Logout</a>
-    </nav>
-  </aside>
+    <div class="flex flex-wrap items-center gap-3">
+      <a href="{{ url_for('live_attendance') }}" class="btn-primary">
+        📸 Live Attendance
+      </a>
+      <a href="{{ url_for('students') }}" class="btn-secondary">
+        👥 Manage Students
+      </a>
+      <a href="{{ url_for('reports') }}" class="btn-secondary">
+        📊 Reports
+      </a>
+    </div>
+  </div>
 
-  <main class="flex-1 app-shell">
-    <div class="page-wrap space-y-6">
-      <div class="page-header">
-        <div>
-          <p class="eyebrow">Welcome back, {{ current_user.username }}</p>
-          <h1 class="page-title">Dashboard</h1>
-        </div>
-        <div class="flex flex-wrap gap-3">
-          <a href="{{ url_for('students') }}" class="btn-primary">Add Students</a>
-          <a href="{{ url_for('live_attendance') }}" class="btn-secondary">Live Attendance</a>
-          <a href="{{ url_for('reports') }}" class="btn-secondary">Reports</a>
-        </div>
-      </div>
+  <!-- Key Performance Metrics -->
+  <div class="grid gap-4 grid-cols-2 lg:grid-cols-4">
+    <div class="stat-card">
+      <div class="stat-label">Total Enrolled</div>
+      <div id="total-students" class="stat-value text-cyan-300">{{ total_students }}</div>
+      <div class="mt-2 text-xs text-slate-400">Registered students</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Present Today</div>
+      <div id="present-today" class="stat-value text-emerald-400">{{ present_today }}</div>
+      <div class="mt-2 text-xs text-slate-400">Marked today</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Attendance Rate</div>
+      <div id="attendance-rate" class="stat-value text-amber-300">{{ attendance_rate }}%</div>
+      <div class="mt-2 text-xs text-slate-400">Today's turnout</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Logs</div>
+      <div id="total-sessions" class="stat-value text-purple-300">{{ total_sessions }}</div>
+      <div class="mt-2 text-xs text-slate-400">Cumulative records</div>
+    </div>
+  </div>
 
-      <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div class="stat-card"><div class="stat-label">Total Students</div><div id="total-students" class="stat-value">{{ total_students }}</div></div>
-        <div class="stat-card"><div class="stat-label">Present Today</div><div id="present-today" class="stat-value">{{ present_today }}</div></div>
-        <div class="stat-card"><div class="stat-label">Attendance Rate</div><div id="attendance-rate" class="stat-value">{{ attendance_rate }}%</div></div>
-        <div class="stat-card"><div class="stat-label">Attendance Rows</div><div id="total-sessions" class="stat-value">{{ total_sessions }}</div></div>
-      </div>
-
-      <div class="grid gap-6 xl:grid-cols-2">
-        <section class="panel-card">
-          <div class="flex items-center justify-between">
-            <h2 class="section-title">Students</h2>
-            <a href="{{ url_for('students') }}" class="text-action text-sm">Manage</a>
+  <!-- Main Grid -->
+  <div class="grid gap-6 xl:grid-cols-2">
+    <!-- Student Roster Quick View -->
+    <section class="panel-card flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="section-title">Enrolled Students</h2>
+            <p class="text-xs text-slate-400">Quick roster overview</p>
           </div>
-          <div class="table-shell">
+          <a href="{{ url_for('students') }}" class="text-action text-sm">View all &rarr;</a>
+        </div>
+        <div class="table-shell">
+          <div class="table-scroll">
             <table class="data-table">
               <thead>
                 <tr>
@@ -52,51 +67,82 @@
                 </tr>
               </thead>
               <tbody>
-                {% for student in students %}
+                {% for student in students[:6] %}
                 <tr>
-                  <td class="text-white">{{ student.name }}</td>
+                  <td class="text-white font-medium">{{ student.name }}</td>
                   <td class="text-slate-300">{{ student.roll_no }}</td>
-                  <td><span class="status-pill">Ready</span></td>
+                  <td><span class="status-pill">Active</span></td>
                 </tr>
                 {% else %}
-                <tr><td colspan="3" class="text-center text-slate-400">No students added yet.</td></tr>
+                <tr><td colspan="3" class="text-center py-6 text-slate-400">No students registered yet.</td></tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
-        </section>
-
-        <section class="panel-card">
-          <div class="flex items-center justify-between">
-            <h2 class="section-title">Recent Attendance</h2>
-            <a href="{{ url_for('attendance') }}" class="text-action text-sm">View all</a>
-          </div>
-          <div class="mt-4 space-y-3">
-            {% for item in recent_attendance %}
-            <div class="info-tile">
-              <div class="text-white">Student ID {{ item.student_id }}</div>
-              <div class="text-sm text-slate-300">{{ item.attendance_date }} | {{ item.created_at.strftime('%H:%M') }}</div>
-            </div>
-            {% else %}
-            <div class="info-tile text-slate-400">No attendance marked yet.</div>
-            {% endfor %}
-          </div>
-        </section>
+        </div>
       </div>
-    </div>
-  </main>
+      <div class="mt-4 pt-3 border-t border-white/5 flex justify-end">
+        <a href="{{ url_for('students') }}" class="text-xs text-cyan-300 hover:text-cyan-200">
+          + Add or enroll new students &rarr;
+        </a>
+      </div>
+    </section>
+
+    <!-- Recent Attendance Activity -->
+    <section class="panel-card flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="section-title">Recent Activity</h2>
+            <p class="text-xs text-slate-400">Live attendance stream</p>
+          </div>
+          <a href="{{ url_for('attendance') }}" class="text-action text-sm">All logs &rarr;</a>
+        </div>
+        <div class="space-y-3">
+          {% for item in recent_attendance %}
+          <div class="info-tile flex items-center justify-between py-3">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-xs">
+                ✓
+              </div>
+              <div>
+                <div class="text-white font-semibold text-sm">{{ item.student.name }}</div>
+                <div class="text-xs text-slate-400">{{ item.student.roll_no }}</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs font-medium text-emerald-300">Present</div>
+              <div class="text-[11px] text-slate-400">{{ item.attendance_date }} · {{ item.created_at.strftime('%H:%M') }}</div>
+            </div>
+          </div>
+          {% else %}
+          <div class="info-tile text-center py-8 text-slate-400">
+            No attendance activity recorded yet today.
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="mt-4 pt-3 border-t border-white/5 flex justify-end">
+        <a href="{{ url_for('live_attendance') }}" class="text-xs text-cyan-300 hover:text-cyan-200">
+          Launch live recognition camera &rarr;
+        </a>
+      </div>
+    </section>
+  </div>
 </div>
 
 <script>
   async function refreshDashboardStats() {
-    const response = await fetch('{{ url_for('dashboard_stats') }}');
-    const data = await response.json();
-    document.getElementById('total-students').textContent = data.total_students;
-    document.getElementById('present-today').textContent = data.present_today;
-    document.getElementById('attendance-rate').textContent = `${data.attendance_rate}%`;
-    document.getElementById('total-sessions').textContent = data.total_sessions;
+    try {
+      const response = await fetch('{{ url_for("dashboard_stats") }}');
+      if (response.redirected) { window.location.href = response.url; return; }
+      const data = await response.json();
+      document.getElementById('total-students').textContent = data.total_students;
+      document.getElementById('present-today').textContent = data.present_today;
+      document.getElementById('attendance-rate').textContent = `${data.attendance_rate}%`;
+      document.getElementById('total-sessions').textContent = data.total_sessions;
+    } catch (e) {}
   }
-
-  setInterval(refreshDashboardStats, 5000);
+  setInterval(refreshDashboardStats, 4000);
 </script>
 {% endblock %}

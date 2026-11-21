@@ -18,7 +18,7 @@ LABELS_PATH = MODEL_DIR / "labels.json"
 FRONTAL_FACE_CASCADE = DATA_DIR / "haarcascades" / "haarcascade_frontalface_default.xml"
 EYE_CASCADE = DATA_DIR / "haarcascades" / "haarcascade_eye_tree_eyeglasses.xml"
 FACE_SIZE = (200, 200)
-CONFIDENCE_THRESHOLD = 70.0
+CONFIDENCE_THRESHOLD = 75.0
 
 
 @dataclass
@@ -30,7 +30,7 @@ class DetectionState:
     live: bool = False
     blink_count: int = 0
     face_found: bool = False
-    message: str = "Camera not started"
+    message: str = "Camera initializing..."
     sample_count: int = 0
 
 
@@ -73,9 +73,14 @@ class AttendanceCameraService:
 
     def _get_capture(self):
         if self._capture is None:
+            # Try DirectShow first on Windows
             self._capture = cv2.VideoCapture(0, cv2.CAP_DSHOW)
-            self._capture.set(cv2.CAP_PROP_FRAME_WIDTH, 960)
-            self._capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+            if not self._capture.isOpened():
+                self._capture.release()
+                self._capture = cv2.VideoCapture(0)
+            if self._capture.isOpened():
+                self._capture.set(cv2.CAP_PROP_FRAME_WIDTH, 960)
+                self._capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
         return self._capture
 
     def start(self):
@@ -98,13 +103,19 @@ class AttendanceCameraService:
         self._student_labels = {}
 
         if LABELS_PATH.exists():
-            with LABELS_PATH.open("r", encoding="utf-8") as handle:
-                labels_data = json.load(handle)
-                self._student_labels = {int(key): value for key, value in labels_data.items()}
+            try:
+                with LABELS_PATH.open("r", encoding="utf-8") as handle:
+                    labels_data = json.load(handle)
+                    self._student_labels = {int(key): value for key, value in labels_data.items()}
+            except Exception:
+                self._student_labels = {}
 
         if hasattr(cv2, "face") and MODEL_PATH.exists():
-            self._recognizer = cv2.face.LBPHFaceRecognizer_create()
-            self._recognizer.read(str(MODEL_PATH))
+            try:
+                self._recognizer = cv2.face.LBPHFaceRecognizer_create()
+                self._recognizer.read(str(MODEL_PATH))
+            except Exception:
+                self._recognizer = None
 
     def refresh_model(self):
         self._load_model()
@@ -115,7 +126,12 @@ class AttendanceCameraService:
             json.dump({str(key): value for key, value in self._student_labels.items()}, handle, indent=2)
 
     def _get_largest_face(self, gray_frame):
-        faces = self._face_cascade.detectMultiScale(gray_frame, scaleFactor=1.2, minNeighbors=5)
+        faces = self._face_cascade.detectMultiScale(
+            gray_frame,
+            scaleFactor=1.18,
+            minNeighbors=5,
+            minSize=(80, 80),
+        )
         if len(faces) == 0:
             return None
         return max(faces, key=lambda box: box[2] * box[3])
@@ -135,10 +151,10 @@ class AttendanceCameraService:
     def _capture_single_frame(self):
         capture = self._get_capture()
         if not capture.isOpened():
-            raise RuntimeError("Unable to open the camera.")
+            raise RuntimeError("Camera is offline or in use by another app.")
         ok, frame = capture.read()
-        if not ok:
-            raise RuntimeError("Unable to read from the camera.")
+        if not ok or frame is None:
+            raise RuntimeError("Unable to read video frame from camera.")
         return frame
 
     def capture_enrollment_sample(self, student_id):
@@ -149,7 +165,7 @@ class AttendanceCameraService:
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         face_box = self._get_largest_face(gray)
         if face_box is None:
-            raise ValueError("No face found in the frame.")
+            raise ValueError("No face detected in camera view. Please face the camera directly.")
 
         face_image = self._preprocess_face(gray, face_box)
         student_dir = FACES_DIR / str(student_id)
@@ -200,10 +216,13 @@ class AttendanceCameraService:
     def _predict(self, gray_face):
         if self._recognizer is None:
             return None, None
-        label, confidence = self._recognizer.predict(gray_face)
-        if confidence > CONFIDENCE_THRESHOLD:
-            return None, confidence
-        return int(label), confidence
+        try:
+            label, distance = self._recognizer.predict(gray_face)
+            if distance > CONFIDENCE_THRESHOLD:
+                return None, distance
+            return int(label), distance
+        except Exception:
+            return None, None
 
     def _update_blink_state(self, face_gray):
         eyes = self._eye_cascade.detectMultiScale(face_gray, scaleFactor=1.15, minNeighbors=6)
@@ -222,7 +241,7 @@ class AttendanceCameraService:
         output = frame.copy()
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         face_box = self._get_largest_face(gray)
-        detection = DetectionState(message="No face detected")
+        detection = DetectionState(message="Looking for face...")
 
         if face_box is None:
             self._stable_student_id = None
@@ -239,13 +258,13 @@ class AttendanceCameraService:
         name = "Unknown"
         roll_no = ""
         face_found = True
-        live = self._blink_count >= 1
-        message = "Face found"
+        live = False
+        message = "Face detected"
 
         if student_id is None:
             self._stable_student_id = None
             self._stable_frames = 0
-            message = "Face not recognized"
+            message = "Unrecognized face"
         else:
             meta = self._student_meta(student_id)
             name = meta.get("name", f"Student {student_id}")
@@ -257,14 +276,15 @@ class AttendanceCameraService:
                 self._stable_frames = 1
                 self._blink_count = 0
                 self._last_eye_visible = eye_visible
-            live = self._blink_count >= 1 and self._stable_frames >= 3
-            message = "Live face detected" if live else "Blink once to verify liveness"
+
+            live = self._blink_count >= 1 and self._stable_frames >= 2
+            message = "Live face verified!" if live else "Please blink once for liveness check"
 
         detection = DetectionState(
             student_id=student_id,
             name=name,
             roll_no=roll_no,
-            confidence=round(float(confidence), 2) if confidence is not None else None,
+            confidence=round(float(confidence), 1) if confidence is not None else None,
             live=live,
             blink_count=self._blink_count,
             face_found=face_found,
@@ -275,21 +295,19 @@ class AttendanceCameraService:
         with self._lock:
             self._latest_state = detection
 
-        color = (34, 197, 94) if student_id is not None else (248, 113, 113)
+        # Draw visual bounding box & HUD on camera output
+        color = (34, 197, 94) if student_id is not None else (70, 70, 240)
         cv2.rectangle(output, (x, y), (x + w, y + h), color, 2)
-        label = f"{name}"
-        if confidence is not None:
-            label = f"{label} | {confidence:.1f}"
-        cv2.putText(output, label, (x, y - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
-        cv2.putText(
-            output,
-            f"Blinks: {self._blink_count} | Live: {'YES' if live else 'NO'}",
-            (x, y + h + 22),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.55,
-            color,
-            2,
-        )
+
+        # Header tag
+        tag = f"{name}"
+        if roll_no:
+            tag += f" ({roll_no})"
+        cv2.putText(output, tag, (x, max(24, y - 10)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
+
+        # Bottom info tag
+        sub_tag = f"Blinks: {self._blink_count} | Live: {'YES' if live else 'WAITING'}"
+        cv2.putText(output, sub_tag, (x, y + h + 22), cv2.FONT_HERSHEY_SIMPLEX, 0.52, color, 2)
 
         return output, detection
 
@@ -310,13 +328,30 @@ class AttendanceCameraService:
                 time.sleep(0.5)
             time.sleep(0.03)
 
+    def _make_placeholder_frame(self, text="Camera warming up..."):
+        img = np.zeros((480, 640, 3), dtype=np.uint8)
+        img[:] = (15, 23, 42)  # Dark slate background
+        cv2.putText(img, text, (80, 240), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (165, 243, 252), 2)
+        cv2.putText(img, "Please make sure your webcam is connected", (80, 280), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (148, 163, 184), 1)
+        _, buffer = cv2.imencode(".jpg", img)
+        return buffer.tobytes()
+
     def mjpeg_frame_generator(self):
         self.start()
+        waited = 0
         while True:
             frame = self.snapshot_frame()
             if frame is None:
+                if waited > 15:
+                    # Provide placeholder so stream doesn't hang
+                    buffer_bytes = self._make_placeholder_frame(self.current_state().message or "Initializing Camera...")
+                    yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + buffer_bytes + b"\r\n"
+                    time.sleep(0.5)
+                    continue
+                waited += 1
                 time.sleep(0.1)
                 continue
+            waited = 0
             ok, buffer = cv2.imencode(".jpg", frame)
             if not ok:
                 continue

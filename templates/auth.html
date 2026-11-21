@@ -1,88 +1,136 @@
 {% extends 'base.html' %}
-{% block content %}
-<div class="auth-page min-h-screen px-4 py-8 sm:px-6 lg:px-10">
-  <div class="mx-auto grid min-h-[calc(100vh-4rem)] w-full max-w-7xl items-center gap-6 lg:grid-cols-2">
-    <section class="auth-hero glass-panel">
-      <div class="flex items-center justify-between gap-4">
-        <div class="brand-mark">
-          <span class="brand-mark-dot"></span>
-          Smart Attendance System
+{% block public_content %}
+<div class="auth-page min-h-screen px-4 py-8 sm:px-6 lg:px-10 flex items-center justify-center">
+  <div class="grid w-full max-w-6xl items-stretch gap-8 lg:grid-cols-2">
+    <!-- Hero Branding Panel -->
+    <section class="auth-hero glass-panel flex flex-col justify-between">
+      <div>
+        <!-- Top Badges -->
+        <div class="flex items-center justify-between gap-4">
+          <div class="brand-mark">
+            <span class="brand-mark-dot"></span>
+            Smart Attendance
+          </div>
+          <div class="system-pill">Biometric Security</div>
         </div>
-        <div class="system-pill">Secure Access</div>
-      </div>
 
-      <div class="auth-feature-grid mt-10">
-        <div class="auth-copy">
-          <p class="text-sm font-semibold uppercase text-cyan-200">Biometric Attendance</p>
-          <h1 class="mt-4 max-w-2xl text-5xl font-black leading-[0.95] text-white sm:text-6xl">
-            Face Recognition Attendance
+        <!-- Hero Typography -->
+        <div class="mt-6">
+          <p class="text-xs font-bold tracking-widest uppercase text-cyan-300">Automated Classroom Check-in</p>
+          <h1 class="mt-2 text-3xl sm:text-4xl font-black leading-tight text-white">
+            Face Recognition Attendance System
           </h1>
-          <p class="mt-6 max-w-xl text-lg leading-8 text-slate-300">
-            A refined admin console for fast student check-ins, live recognition, and reliable attendance records.
+          <p class="mt-3 text-sm leading-relaxed text-slate-300">
+            Modern AI-powered attendance tracking with real-time OpenCV LBPH recognition and eye-blink anti-spoofing verification.
           </p>
         </div>
 
-        <div class="scanner-card auth-scanner-bg" aria-hidden="true">
-          <div class="scanner-frame">
-            <div class="scanner-face">
-              <span></span>
-              <span></span>
+        <!-- Perfectly Center-Aligned Biometric Scanner Showcase -->
+        <div class="scanner-showcase-wrap w-full flex justify-center items-center my-6">
+          <div class="scanner-card mx-auto">
+            <!-- Viewfinder Target Corners -->
+            <div class="scanner-corner corner-tl"></div>
+            <div class="scanner-corner corner-tr"></div>
+            <div class="scanner-corner corner-bl"></div>
+            <div class="scanner-corner corner-br"></div>
+
+            <!-- HUD Header Readout -->
+            <div class="scanner-hud-header">
+              <span class="hud-code">BIO-SCAN // 01</span>
+              <span class="hud-live">
+                <span class="pulse-dot"></span>
+                ACTIVE
+              </span>
             </div>
-            <div class="scan-line"></div>
-          </div>
-          <div class="scanner-status">
-            <span class="status-dot"></span>
-            Recognition ready
+
+            <!-- Visual Scanner Frame -->
+            <div class="scanner-frame">
+              <!-- Target Crosshair Reticle -->
+              <div class="reticle-h"></div>
+              <div class="reticle-v"></div>
+
+              <!-- Biometric Face Wireframe & Landmarks -->
+              <div class="scanner-face">
+                <span class="face-eye eye-l"></span>
+                <span class="face-eye eye-r"></span>
+                <span class="face-nose"></span>
+                <span class="face-mouth"></span>
+                <!-- Biometric Keypoint Landmarks -->
+                <span class="face-node node-1"></span>
+                <span class="face-node node-2"></span>
+                <span class="face-node node-3"></span>
+                <span class="face-node node-4"></span>
+              </div>
+
+              <!-- Animated Laser Scan Beam -->
+              <div class="scan-line"></div>
+            </div>
+
+            <!-- Scanner Status Footer -->
+            <div class="scanner-status">
+              <span class="status-dot"></span>
+              <span>Liveness Detector Active</span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="mt-10 grid gap-3 sm:grid-cols-3">
+      <!-- Bottom Feature Tiles -->
+      <div class="mt-4 grid grid-cols-3 gap-3">
         <div class="metric-tile">
-          <div class="metric-value">Live</div>
-          <div class="metric-label">Camera Mode</div>
+          <div class="metric-value">Real-time</div>
+          <div class="metric-label">Webcam Feed</div>
         </div>
         <div class="metric-tile accent-emerald">
           <div class="metric-value">LBPH</div>
-          <div class="metric-label">Face Model</div>
+          <div class="metric-label">Face Recognizer</div>
         </div>
         <div class="metric-tile accent-amber">
-          <div class="metric-value">CSV</div>
-          <div class="metric-label">Reports</div>
+          <div class="metric-value">Blink</div>
+          <div class="metric-label">Anti-Spoofing</div>
         </div>
       </div>
     </section>
 
-    <section class="auth-form-card glass-panel">
-      <div class="mb-9">
-        <p class="text-sm font-semibold uppercase text-cyan-200">{{ 'Admin Setup' if mode == 'register' else 'Welcome Back' }}</p>
-        <h2 class="mt-3 text-3xl font-bold text-white">{{ 'Create Admin Account' if mode == 'register' else 'Admin Login' }}</h2>
-        <p class="mt-3 text-sm leading-6 text-slate-300">{{ 'Create a secure admin profile to begin.' if mode == 'register' else 'Sign in to open the attendance dashboard.' }}</p>
+    <!-- Auth Form Card -->
+    <section class="auth-form-card glass-panel flex flex-col justify-center">
+      <div class="mb-8">
+        <p class="text-xs font-bold uppercase tracking-wider text-cyan-300">
+          {{ 'System Setup' if mode == 'register' else 'Portal Login' }}
+        </p>
+        <h2 class="mt-2 text-3xl font-black text-white">
+          {{ 'Create Admin Account' if mode == 'register' else 'Administrator Sign In' }}
+        </h2>
+        <p class="mt-2 text-sm text-slate-300">
+          {{ 'Set up your credentials to manage students and attendance.' if mode == 'register' else 'Enter your administrator credentials to access the console.' }}
+        </p>
       </div>
 
-      <form method="post" class="space-y-5">
+      <form method="post" class="space-y-4">
         <div>
-          <label class="mb-2 block text-sm font-medium text-slate-300">Username</label>
-          <input name="username" class="auth-input" placeholder="admin" autocomplete="username" required>
+          <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300">Username</label>
+          <input name="username" class="auth-input" placeholder="e.g. admin" autocomplete="username" required>
         </div>
         <div>
-          <label class="mb-2 block text-sm font-medium text-slate-300">Password</label>
-          <input type="password" name="password" class="auth-input" placeholder="Enter password" autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" required>
+          <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300">Password</label>
+          <input type="password" name="password" class="auth-input" placeholder="••••••••" autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" required>
         </div>
         {% if mode == 'register' %}
         <div>
-          <label class="mb-2 block text-sm font-medium text-slate-300">Confirm Password</label>
-          <input type="password" name="confirm_password" class="auth-input" placeholder="Confirm password" autocomplete="new-password" required>
+          <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300">Confirm Password</label>
+          <input type="password" name="confirm_password" class="auth-input" placeholder="••••••••" autocomplete="new-password" required>
         </div>
         {% endif %}
-        <button type="submit" class="auth-submit">{{ 'Register Admin' if mode == 'register' else 'Login' }}</button>
+        <button type="submit" class="auth-submit mt-2">
+          {{ 'Register Admin' if mode == 'register' else 'Sign In to Dashboard →' }}
+        </button>
       </form>
 
-      <div class="mt-7 text-sm text-slate-300">
+      <div class="mt-6 text-center text-sm text-slate-400">
         {% if mode == 'register' %}
-          Already have an account? <a class="font-medium text-cyan-300 hover:text-cyan-200" href="{{ url_for('login') }}">Login here</a>
+          Already registered? <a class="font-semibold text-cyan-300 hover:text-cyan-200 transition" href="{{ url_for('login') }}">Log in here</a>
         {% else %}
-          No account yet? <a class="font-medium text-cyan-300 hover:text-cyan-200" href="{{ url_for('register') }}">Register here</a>
+          New administrator? <a class="font-semibold text-cyan-300 hover:text-cyan-200 transition" href="{{ url_for('register') }}">Create an account</a>
         {% endif %}
       </div>
     </section>

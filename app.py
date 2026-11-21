@@ -22,15 +22,32 @@ login_manager.login_view = "login"
 
 from models import Admin, Student, Attendance  # noqa: E402
 
+
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(Admin, int(user_id))
+
+
+# ── Helpers ──────────────────────────────────────────────────────────
+
+def _sync_labels():
+    """Write student labels to disk so the camera service stays in sync."""
+    camera_service.sync_student_labels(
+        {
+            row.id: {"name": row.name, "roll_no": row.roll_no}
+            for row in Student.query.order_by(Student.id).all()
+        }
+    )
+
+
+# ── Auth routes ──────────────────────────────────────────────────────
 
 @app.route("/")
 def index():
     if current_user.is_authenticated:
         return redirect(url_for("dashboard"))
     return redirect(url_for("login"))
+
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -59,6 +76,7 @@ def register():
 
     return render_template("auth.html", mode="register")
 
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -75,11 +93,15 @@ def login():
 
     return render_template("auth.html", mode="login")
 
+
 @app.route("/logout")
 @login_required
 def logout():
     logout_user()
     return redirect(url_for("login"))
+
+
+# ── Dashboard ────────────────────────────────────────────────────────
 
 @app.route("/dashboard")
 @login_required
@@ -100,6 +122,9 @@ def dashboard():
         students=students,
     )
 
+
+# ── Student CRUD ─────────────────────────────────────────────────────
+
 @app.route("/students", methods=["GET", "POST"])
 @login_required
 def students():
@@ -115,12 +140,7 @@ def students():
         student = Student(name=name, roll_no=roll_no)
         db.session.add(student)
         db.session.commit()
-        camera_service.sync_student_labels(
-            {
-                row.id: {"name": row.name, "roll_no": row.roll_no}
-                for row in Student.query.order_by(Student.id).all()
-            }
-        )
+        _sync_labels()
         flash("Student added.", "success")
         return redirect(url_for("students"))
 
@@ -161,12 +181,7 @@ def edit_student(student_id):
         student.name = name
         student.roll_no = roll_no
         db.session.commit()
-        camera_service.sync_student_labels(
-            {
-                row.id: {"name": row.name, "roll_no": row.roll_no}
-                for row in Student.query.order_by(Student.id).all()
-            }
-        )
+        _sync_labels()
         flash("Student updated.", "success")
         return redirect(url_for("students"))
 
@@ -189,12 +204,7 @@ def delete_student(student_id):
     if student_faces_dir.exists():
         shutil.rmtree(student_faces_dir)
 
-    camera_service.sync_student_labels(
-        {
-            row.id: {"name": row.name, "roll_no": row.roll_no}
-            for row in Student.query.order_by(Student.id).all()
-        }
-    )
+    _sync_labels()
 
     try:
         camera_service.train_model()
@@ -208,6 +218,8 @@ def delete_student(student_id):
     flash("Student deleted.", "success")
     return redirect(url_for("students"))
 
+
+# ── Face enrollment ──────────────────────────────────────────────────
 
 @app.route("/students/<int:student_id>/enroll")
 @login_required
@@ -254,17 +266,14 @@ def train_recognition_model(student_id):
     if not student:
         return jsonify({"ok": False, "message": "Student not found"}), 404
     try:
-        camera_service.sync_student_labels(
-            {
-                row.id: {"name": row.name, "roll_no": row.roll_no}
-                for row in Student.query.order_by(Student.id).all()
-            }
-        )
+        _sync_labels()
         total_samples = camera_service.train_model()
         return jsonify({"ok": True, "message": "Model trained", "samples": total_samples})
     except Exception as exc:
         return jsonify({"ok": False, "message": str(exc)}), 400
 
+
+# ── Live attendance ──────────────────────────────────────────────────
 
 @app.route("/attendance/live")
 @login_required
@@ -303,23 +312,6 @@ def live_status():
     )
 
 
-@app.route("/api/dashboard-stats")
-@login_required
-def dashboard_stats():
-    total_students = Student.query.count()
-    present_today = Attendance.query.filter_by(attendance_date=date.today()).count()
-    total_sessions = Attendance.query.count()
-    attendance_rate = round((present_today / total_students) * 100, 1) if total_students else 0
-    return jsonify(
-        {
-            "total_students": total_students,
-            "present_today": present_today,
-            "total_sessions": total_sessions,
-            "attendance_rate": attendance_rate,
-        }
-    )
-
-
 @app.route("/api/live-mark", methods=["POST"])
 @login_required
 def live_mark():
@@ -343,12 +335,17 @@ def live_mark():
     camera_service.refresh_model()
     return jsonify({"ok": True, "already_marked": False, "message": f"Marked {student.name} present."})
 
+
+# ── Attendance records ───────────────────────────────────────────────
+
 @app.route("/attendance")
 @login_required
 def attendance():
     attendance_rows = Attendance.query.order_by(Attendance.created_at.desc()).all()
     return render_template("attendance.html", attendance_rows=attendance_rows)
 
+
+# ── Reports & CSV export ────────────────────────────────────────────
 
 @app.route("/reports")
 @login_required
@@ -393,12 +390,12 @@ def export_reports():
     rows = query.order_by(Attendance.created_at.desc()).all()
     buffer = io.StringIO()
     writer = csv.writer(buffer)
-    writer.writerow(["Attendance ID", "Student ID", "Admin ID", "Date", "Marked At"])
+    writer.writerow(["Student Name", "Roll No", "Marked By", "Date", "Time"])
     for row in rows:
         writer.writerow([
-            row.id,
-            row.student_id,
-            row.admin_id,
+            row.student.name,
+            row.student.roll_no,
+            row.admin.username,
             row.attendance_date.isoformat(),
             row.created_at.strftime("%Y-%m-%d %H:%M:%S"),
         ])
@@ -407,6 +404,24 @@ def export_reports():
     response.headers["Content-Type"] = "text/csv"
     response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
+
+
+@app.route("/api/dashboard-stats")
+@login_required
+def dashboard_stats():
+    total_students = Student.query.count()
+    present_today = Attendance.query.filter_by(attendance_date=date.today()).count()
+    total_sessions = Attendance.query.count()
+    attendance_rate = round((present_today / total_students) * 100, 1) if total_students else 0
+    return jsonify(
+        {
+            "total_students": total_students,
+            "present_today": present_today,
+            "total_sessions": total_sessions,
+            "attendance_rate": attendance_rate,
+        }
+    )
+
 
 @app.route("/api/mark-present/<int:student_id>", methods=["POST"])
 @login_required
@@ -424,14 +439,12 @@ def mark_present(student_id):
     db.session.commit()
     return {"ok": True, "message": "Attendance marked"}
 
+
+# ── Entry point ──────────────────────────────────────────────────────
+
 if __name__ == "__main__":
     with app.app_context():
         db.create_all()
-        camera_service.sync_student_labels(
-            {
-                row.id: {"name": row.name, "roll_no": row.roll_no}
-                for row in Student.query.order_by(Student.id).all()
-            }
-        )
+        _sync_labels()
         camera_service.refresh_model()
     app.run(debug=False, threaded=True, use_reloader=False)
