@@ -1,0 +1,3 @@
+<input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label>Full name<input name="name" maxlength="120" required placeholder="Student’s full name" value="{{ request.form.get('name', student.name if student else '') }}"></label>
+<label>Roll number<input name="roll_no" maxlength="50" required placeholder="e.g. 23CSE001" value="{{ request.form.get('roll_no', student.roll_no if student else '') }}"></label>

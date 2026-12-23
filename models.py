@@ -25,6 +25,12 @@ class Student(db.Model):
 
 
 class Attendance(db.Model):
+    __table_args__ = (
+        db.Index("uq_daily_attendance", "attendance_date", "student_id", unique=True),
+        db.Index("ix_attendance_created", "created_at"),
+    )
+
+    method = db.Column(db.String(16), nullable=False, server_default="legacy")
     id = db.Column(db.Integer, primary_key=True)
     student_id = db.Column(db.Integer, db.ForeignKey("student.id"), nullable=False)
     admin_id = db.Column(db.Integer, db.ForeignKey("admin.id"), nullable=False)

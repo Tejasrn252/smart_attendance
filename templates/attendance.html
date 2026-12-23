@@ -1,72 +1,38 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="page-wrap space-y-6">
-  <div class="page-header">
-    <div>
-      <p class="eyebrow">Attendance History</p>
-      <h1 class="page-title">Attendance Records</h1>
-    </div>
-    <div class="flex items-center gap-3">
-      <a href="{{ url_for('live_attendance') }}" class="btn-primary">
-        📸 Live Camera
-      </a>
-      <a href="{{ url_for('reports') }}" class="btn-secondary">
-        📊 Filter & Export
-      </a>
-    </div>
+{% set selected = request.args.get('date','') %}
+{% set q = request.args.get('q','') %}
+<header>
+  <div><p class="eyebrow">{{ 'Analysis & exports' if reporting else 'Check-in history' }}</p><h1>{{ title }}</h1></div>
+  <a class="button primary" href="{{ url_for('export_reports',date=selected,q=q) }}">{{ icon('download') }} Export CSV</a>
+</header>
+<section class="panel">
+  <form method="get" class="filters">
+    <label>Student<input type="search" name="q" value="{{ q }}" maxlength="120" placeholder="Name or roll number"></label>
+    <label>Attendance date<input type="date" name="date" value="{{ selected }}"></label>
+    <button>{{ icon('search') }} Apply filters</button>
+    {% if selected or q %}<a class="button" href="{{ url_for(request.endpoint) }}">Reset</a>{% endif %}
+  </form>
+  <div class="between">
+    <h2>{{ page.total }} check-in{{ '' if page.total==1 else 's' }}{% if reporting %} · {{ distinct }} student{{ '' if distinct==1 else 's' }}{% endif %}</h2>
+    <small>{{ selected or 'All dates' }} · Server local time</small>
   </div>
-
-  <section class="panel-card">
-    <div class="flex items-center justify-between mb-4">
-      <div>
-        <h2 class="section-title">All Attendance Logs</h2>
-        <p class="text-xs text-slate-400">{{ attendance_rows|length }} total sessions recorded</p>
-      </div>
-      <a class="status-pill" href="{{ url_for('export_reports') }}">
-        📥 Export All to CSV
-      </a>
-    </div>
-
-    <div class="table-shell">
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Student Name</th>
-              <th>Roll Number</th>
-              <th>Verified By</th>
-              <th>Date</th>
-              <th>Time</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in attendance_rows %}
-            <tr>
-              <td class="text-slate-400 text-xs">{{ loop.index }}</td>
-              <td class="text-white font-medium">{{ row.student.name }}</td>
-              <td class="text-slate-300 font-mono text-xs">{{ row.student.roll_no }}</td>
-              <td class="text-slate-400 text-xs">{{ row.admin.username }}</td>
-              <td class="text-slate-300 text-xs">{{ row.attendance_date }}</td>
-              <td class="text-slate-300 font-mono text-xs">{{ row.created_at.strftime('%H:%M:%S') }}</td>
-              <td>
-                <span class="status-pill border-emerald-400/30 bg-emerald-500/10 text-emerald-300">
-                  ✓ Present
-                </span>
-              </td>
-            </tr>
-            {% else %}
-            <tr>
-              <td colspan="7" class="text-center py-10 text-slate-400">
-                No attendance records found yet. Use Live Attendance to start marking.
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-</div>
+  {% if page.items %}
+  <table>
+    <thead><tr><th>Student</th><th>Date</th><th>Time</th><th>Marked by</th><th>Method</th></tr></thead>
+    <tbody>
+      {% for row in page.items %}
+      <tr>
+        <td data-label="Student"><strong>{{ row.student.name }}</strong><small>{{ row.student.roll_no }}</small></td>
+        <td data-label="Date">{{ row.attendance_date }}</td>
+        <td data-label="Time">{{ row.created_at|local_time }}</td>
+        <td data-label="Marked by">{{ row.admin.username }}</td>
+        <td data-label="Method"><span class="pill {{ 'good' if row.method=='camera' }}">{{ row.method|capitalize }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">{{ 'No check-ins match these filters.' if selected or q else 'No attendance has been recorded yet.' }}</p>{% endif %}
+  {{ pager(page) }}
+</section>
 {% endblock %}

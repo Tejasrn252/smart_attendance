@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="512" viewBox="0 0 1160 512" role="img" aria-labelledby="title desc">
+  <title id="title">Example attendance dashboard</title>
+  <desc id="desc">32 of 36 students are present. The chart shows seven daily counts, and five fictional students appear in the recent activity list.</desc>
+  <rect width="1160" height="512" rx="22" fill="#090f1b"/>
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="18" fill="#f2f6fc">
+    <g transform="translate(26 25)">
+      <rect width="262" height="112" rx="16" fill="#111b2c" stroke="#26354a"/>
+      <text x="22" y="39" fill="#adc1d8">Students</text>
+      <text x="21" y="86" font-size="39" font-weight="bold">36</text>
+      <g transform="translate(214 56)">
+        <rect x="-23" y="-23" width="46" height="46" rx="13" fill="#a3c7ff" opacity=".12"/>
+        <path d="M-9 8v-2a6 6 0 0 1 6-6h1a6 6 0 0 1 6 6v2M1-6a4 4 0 1 1-8 0 4 4 0 1 1 8 0M5-9q7 3 0 7m2 3q4 1 3 7" stroke="#a3c7ff" fill="none" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+    </g>
+    <g transform="translate(308 25)">
+      <rect width="262" height="112" rx="16" fill="#111b2c" stroke="#26354a"/>
+      <text x="22" y="39" fill="#adc1d8">Present today</text>
+      <text x="21" y="86" font-size="39" font-weight="bold">32</text>
+      <g transform="translate(214 56)">
+        <rect x="-23" y="-23" width="46" height="46" rx="13" fill="#5ce5c2" opacity=".12"/>
+        <path d="M-8 0l5 5L8-6" stroke="#5ce5c2" fill="none" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+    </g>
+    <g transform="translate(590 25)">
+      <rect width="262" height="112" rx="16" fill="#111b2c" stroke="#26354a"/>
+      <text x="22" y="39" fill="#adc1d8">Not checked in</text>
+      <text x="21" y="86" font-size="39" font-weight="bold">4</text>
+      <g transform="translate(214 56)">
+        <rect x="-23" y="-23" width="46" height="46" rx="13" fill="#ffcc83" opacity=".12"/>
+        <path d="M9 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0M0-5v5l3 2" stroke="#ffcc83" fill="none" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+    </g>
+    <g transform="translate(872 25)">
+      <rect width="262" height="112" rx="16" fill="#111b2c" stroke="#26354a"/>
+      <text x="22" y="39" fill="#adc1d8">Attendance rate</text>
+      <text x="21" y="86" font-size="39" font-weight="bold">88.9%</text>
+      <g transform="translate(214 56)">
+        <rect x="-23" y="-23" width="46" height="46" rx="13" fill="#bda7ff" opacity=".12"/>
+        <path d="M-8-9V8H9M-3 3V-3m5 6V-7m5 10v-4" stroke="#bda7ff" fill="none" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+    </g>
+    <rect x="26" y="159" width="607" height="327" rx="16" fill="#111b2c" stroke="#26354a"/>
+    <rect x="654" y="159" width="480" height="327" rx="16" fill="#111b2c" stroke="#26354a"/>
+    <text x="54" y="204" font-weight="bold" font-size="23">Daily attendance</text>
+    <text x="604" y="204" text-anchor="end" fill="#adc1d8" font-size="17">Last 7 days</text>
+    <path d="M56 284H601 M56 332H601 M56 380H601 M56 428H601" fill="none" stroke="#26354a"/>
+    <g text-anchor="middle">
+      <g transform="translate(93 428)">
+        <rect x="-23" y="-154" width="46" height="154" rx="7" fill="#1a293f"/>
+        <rect x="-23" y="-110.5" width="46" height="110.5" rx="7" fill="#528ab3"/>
+        <text y="-169" font-weight="bold">26</text>
+        <text y="30" fill="#adc1d8">Thu</text>
+      </g>
+      <g transform="translate(172 428)">
+        <rect x="-23" y="-154" width="46" height="154" rx="7" fill="#1a293f"/>
+        <rect x="-23" y="-127.5" width="46" height="127.5" rx="7" fill="#528ab3"/>
+        <text y="-169" font-weight="bold">30</text>
+        <text y="30" fill="#adc1d8">Fri</text>
+      </g>
+      <g transform="translate(251 428)">
+        <rect x="-23" y="-154" width="46" height="154" rx="7" fill="#1a293f"/>
+        <rect x="-23" y="-72.25" width="46" height="72.25" rx="7" fill="#528ab3"/>
+        <text y="-169" font-weight="bold">17</text>
+        <text y="30" fill="#adc1d8">Sat</text>
+      </g>
+      <g transform="translate(330 428)">
+        <rect x="-23" y="-154" width="46" height="154" rx="7" fill="#1a293f"/>
+        <rect x="-23" y="0" width="46" height="0" rx="7" fill="#528ab3"/>
+        <text y="-169" font-weight="bold">0</text>
+        <text y="30" fill="#adc1d8">Sun</text>
+      </g>
+      <g transform="translate(409 428)">
+        <rect x="-23" y="-154" width="46" height="154" rx="7" fill="#1a293f"/>
+        <rect x="-23" y="-144.5" width="46" height="144.5" rx="7" fill="#528ab3"/>
+        <text y="-169" font-weight="bold">34</text>
+        <text y="30" fill="#adc1d8">Mon</text>
+      </g>
+      <g transform="translate(488 428)">
+        <rect x="-23" y="-154" width="46" height="154" rx="7" fill="#1a293f"/>
+        <rect x="-23" y="-123.25" width="46" height="123.25" rx="7" fill="#528ab3"/>
+        <text y="-169" font-weight="bold">29</text>
+        <text y="30" fill="#adc1d8">Tue</text>
+      </g>
+      <g transform="translate(567 428)">
+        <rect x="-23" y="-154" width="46" height="154" rx="7" fill="#1a293f"/>
+        <rect x="-23" y="-136" width="46" height="136" rx="7" fill="#5ce5c2"/>
+        <text y="-169" font-weight="bold">32</text>
+        <text y="30" fill="#5ce5c2">Today</text>
+      </g>
+    </g>
+    <text x="682" y="204" font-weight="bold" font-size="23">Today's check-ins</text>
+    <path d="M683 274H1106 M683 323H1106 M683 372H1106 M683 421H1106" stroke="#26354a"/>
+    <g transform="translate(703 249)">
+      <circle r="18" fill="#223452"/>
+      <text text-anchor="middle" y="6" fill="#a3c7ff" font-weight="bold">A</text>
+      <text x="34" y="6">Aarav Rao</text>
+      <text x="192" y="6" fill="#adc1d8" font-size="16">CS032</text>
+      <text x="401" y="6" fill="#5ce5c2" text-anchor="end" font-size="17">09:17 AM</text>
+    </g>
+    <g transform="translate(703 298)">
+      <circle r="18" fill="#223452"/>
+      <text text-anchor="middle" y="6" fill="#a3c7ff" font-weight="bold">M</text>
+      <text x="34" y="6">Maya Das</text>
+      <text x="192" y="6" fill="#adc1d8" font-size="16">CS018</text>
+      <text x="401" y="6" fill="#5ce5c2" text-anchor="end" font-size="17">09:16 AM</text>
+    </g>
+    <g transform="translate(703 347)">
+      <circle r="18" fill="#223452"/>
+      <text text-anchor="middle" y="6" fill="#a3c7ff" font-weight="bold">I</text>
+      <text x="34" y="6">Ishan Roy</text>
+      <text x="192" y="6" fill="#adc1d8" font-size="16">CS021</text>
+      <text x="401" y="6" fill="#5ce5c2" text-anchor="end" font-size="17">09:15 AM</text>
+    </g>
+    <g transform="translate(703 396)">
+      <circle r="18" fill="#223452"/>
+      <text text-anchor="middle" y="6" fill="#a3c7ff" font-weight="bold">D</text>
+      <text x="34" y="6">Diya Shah</text>
+      <text x="192" y="6" fill="#adc1d8" font-size="16">CS013</text>
+      <text x="401" y="6" fill="#5ce5c2" text-anchor="end" font-size="17">09:13 AM</text>
+    </g>
+    <g transform="translate(703 445)">
+      <circle r="18" fill="#223452"/>
+      <text text-anchor="middle" y="6" fill="#a3c7ff" font-weight="bold">N</text>
+      <text x="34" y="6">Neha Dev</text>
+      <text x="192" y="6" fill="#adc1d8" font-size="16">CS029</text>
+      <text x="401" y="6" fill="#5ce5c2" text-anchor="end" font-size="17">09:12 AM</text>
+    </g>
+  </g>
+</svg>

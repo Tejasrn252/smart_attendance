@@ -1,144 +1,23 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="page-wrap space-y-6">
-  <div class="page-header">
+<header>
+  <div><p class="eyebrow">Face enrollment · {{ student.roll_no }}</p><h1>{{ student.name }}</h1></div>
+  <a class="button" href="{{ url_for('students') }}">{{ icon('back') }} Students</a>
+</header>
+<div class="columns">
+  {% set feed=url_for('camera_feed',student_id=student.id) %}
+  {% include '_preview.html' %}
+  <section class="panel stack">
+    <h2>Capture face samples</h2>
+    <p>Confirm the student agrees to enrollment. Center their face in good light and vary the angle slightly between captures.</p>
     <div>
-      <p class="eyebrow">Biometric Enrollment</p>
-      <h1 class="page-title">{{ student.name }} <span class="text-slate-400 font-mono text-xl sm:text-2xl">({{ student.roll_no }})</span></h1>
+      <div class="between"><strong id="count">{{ sample_count }} saved</strong><small>10 recommended</small></div>
+      <progress id="progress" value="{{ sample_count }}" max="10"></progress>
     </div>
-    <a href="{{ url_for('students') }}" class="btn-secondary">← Back to Students</a>
-  </div>
-
-  <div class="grid gap-6 xl:grid-cols-12">
-    <!-- Camera Preview (7 cols) -->
-    <section class="panel-card xl:col-span-7 flex flex-col justify-between">
-      <div>
-        <div class="flex items-center justify-between mb-3">
-          <div class="flex items-center gap-2">
-            <span class="w-3 h-3 rounded-full bg-cyan-400 animate-pulse"></span>
-            <h2 class="section-title">Face Capture Stream</h2>
-          </div>
-          <span id="sample-count-badge" class="status-pill border-cyan-400/30 text-cyan-300">
-            {{ sample_count }} sample{{ '' if sample_count == 1 else 's' }} stored
-          </span>
-        </div>
-        <div class="camera-frame">
-          <img src="{{ url_for('enroll_feed', student_id=student.id) }}" alt="Enrollment camera preview" class="w-full h-auto object-cover rounded-xl">
-        </div>
-      </div>
-      <div class="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs text-slate-400">
-        <span>Target: 8 - 12 face angles</span>
-        <span>Resolution: 200 x 200 grayscale standard</span>
-      </div>
-    </section>
-
-    <!-- Enrollment Steps & Action (5 cols) -->
-    <section class="panel-card xl:col-span-5 flex flex-col justify-between space-y-6">
-      <div class="space-y-4">
-        <div>
-          <h2 class="section-title">Enrollment Guide</h2>
-          <p class="text-xs text-slate-400 mt-1">Follow these steps for accurate model training:</p>
-        </div>
-
-        <div class="space-y-3 text-sm">
-          <div class="info-tile flex items-start gap-3">
-            <span class="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">1</span>
-            <div>
-              <div class="font-semibold text-white text-xs">Center Face</div>
-              <div class="text-[11px] text-slate-400">Position face directly in the frame with proper lighting.</div>
-            </div>
-          </div>
-          <div class="info-tile flex items-start gap-3">
-            <span class="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">2</span>
-            <div>
-              <div class="font-semibold text-white text-xs">Capture Multi-Angle Samples</div>
-              <div class="text-[11px] text-slate-400">Click Capture 8 to 12 times while slightly tilting or turning head.</div>
-            </div>
-          </div>
-          <div class="info-tile flex items-start gap-3">
-            <span class="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-300 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">3</span>
-            <div>
-              <div class="font-semibold text-white text-xs">Train Recognizer</div>
-              <div class="text-[11px] text-slate-400">Click Train Model once sufficient samples are gathered.</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Sample Progress Bar -->
-        <div class="info-tile">
-          <div class="flex justify-between text-xs mb-1">
-            <span class="text-slate-400">Sample Progress</span>
-            <span id="progress-text" class="text-cyan-300 font-bold">{{ sample_count }} / 10 recommended</span>
-          </div>
-          <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-            <div id="progress-bar" class="bg-gradient-to-r from-cyan-400 to-emerald-400 h-2 rounded-full transition-all duration-300" style="width: {{ [sample_count * 10, 100]|min }}%"></div>
-          </div>
-        </div>
-
-        <!-- Status Box -->
-        <div id="status" class="info-tile text-center text-xs font-semibold py-3 {{ 'text-emerald-300 border-emerald-400/30' if model_ready else 'text-slate-300' }}">
-          {{ '✅ Model is trained and ready for recognition.' if model_ready else 'Capture samples and click Train Model.' }}
-        </div>
-      </div>
-
-      <!-- Action Buttons -->
-      <div class="grid grid-cols-2 gap-3 pt-2">
-        <button id="capture-btn" type="button" class="btn-primary !py-3">
-          📸 Capture Sample
-        </button>
-        <button id="train-btn" type="button" class="btn-secondary !py-3">
-          🧠 Train Model
-        </button>
-      </div>
-    </section>
-  </div>
+    <button class="primary" id="capture" disabled data-url="{{ url_for('enrollment_action',student_id=student.id,action='capture') }}">{{ icon('camera') }} Capture sample</button>
+    <button id="train" {% if not sample_count %}disabled{% endif %} data-url="{{ url_for('enrollment_action',student_id=student.id,action='train') }}">Train model</button>
+    <div class="notice" role="status" id="result">{{ 'This enrollment is trained.' if model_ready else 'Train once after the final capture to update recognition.' }}</div>
+    <a href="{{ url_for('live_attendance') }}">Open live attendance {{ icon('arrow') }}</a>
+  </section>
 </div>
-
-<script>
-  const captureBtn = document.getElementById('capture-btn');
-  const trainBtn = document.getElementById('train-btn');
-  const statusEl = document.getElementById('status');
-  const sampleBadge = document.getElementById('sample-count-badge');
-  const progressBar = document.getElementById('progress-bar');
-  const progressText = document.getElementById('progress-text');
-
-  captureBtn.addEventListener('click', async () => {
-    captureBtn.disabled = true;
-    captureBtn.textContent = '📸 Capturing...';
-    try {
-      const response = await fetch('{{ url_for("capture_enrollment_sample", student_id=student.id) }}', { method: 'POST' });
-      const data = await response.json();
-      statusEl.textContent = data.message;
-      statusEl.className = 'info-tile text-center text-xs font-semibold py-3 ' + (data.ok ? 'text-emerald-300 border-emerald-400/30' : 'text-rose-300 border-rose-400/30');
-      if (data.ok && data.sample_count !== undefined) {
-        const count = data.sample_count;
-        sampleBadge.textContent = `${count} sample${count === 1 ? '' : 's'} stored`;
-        progressText.textContent = `${count} / 10 recommended`;
-        progressBar.style.width = `${Math.min(count * 10, 100)}%`;
-      }
-    } catch (e) {
-      statusEl.textContent = 'Error connecting to camera.';
-      statusEl.className = 'info-tile text-center text-xs font-semibold py-3 text-rose-300 border-rose-400/30';
-    } finally {
-      captureBtn.textContent = '📸 Capture Sample';
-      captureBtn.disabled = false;
-    }
-  });
-
-  trainBtn.addEventListener('click', async () => {
-    trainBtn.disabled = true;
-    trainBtn.textContent = '⏳ Training model...';
-    try {
-      const response = await fetch('{{ url_for("train_recognition_model", student_id=student.id) }}', { method: 'POST' });
-      const data = await response.json();
-      statusEl.textContent = data.ok ? `🎉 ${data.message} (${data.samples} total samples)` : data.message;
-      statusEl.className = 'info-tile text-center text-xs font-semibold py-3 ' + (data.ok ? 'text-emerald-300 border-emerald-400/30' : 'text-rose-300 border-rose-400/30');
-    } catch (e) {
-      statusEl.textContent = 'Error during model training.';
-    } finally {
-      trainBtn.textContent = '🧠 Train Model';
-      trainBtn.disabled = false;
-    }
-  });
-</script>
 {% endblock %}

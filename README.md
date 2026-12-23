@@ -1,132 +1,69 @@
-<div align="center">
+![Smart Attendance — Take attendance with a webcam or class roster](docs/cover.png)
 
-<img src="https://capsule-render.vercel.app/api?type=waving&height=180&color=0:22d3ee,45:34d399,100:a78bfa&text=Smart%20Attendance%20System&fontColor=ffffff&fontAlignY=35&desc=AI%20Biometric%20Face%20Recognition%20with%20Anti-Spoofing%20Liveness&descAlignY=58" alt="Smart Attendance banner" />
-
-<p>
-  <img alt="Python" src="https://img.shields.io/badge/Python-3.13%20%7C%203.15-3776AB?style=for-the-badge&logo=python&logoColor=white" />
-  <img alt="Flask" src="https://img.shields.io/badge/Flask-3.1.3-000000?style=for-the-badge&logo=flask&logoColor=white" />
-  <img alt="OpenCV" src="https://img.shields.io/badge/OpenCV-LBPH-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white" />
-  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-Local_DB-003B57?style=for-the-badge&logo=sqlite&logoColor=white" />
+<p align="center">
+  <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
+  <a href="#classroom-walkthrough">Classroom walkthrough</a> &nbsp; · &nbsp;
+  <a href="#how-it-works">How it works</a> &nbsp; · &nbsp;
+  <a href="docs/operations.md">Deployment guide</a>
 </p>
 
-<h3>Automated classroom & workplace attendance terminal powered by OpenCV LBPH Face Recognizer, Eye-Blink Liveness Anti-Spoofing, and a Modern Glassmorphism Dashboard.</h3>
+**Smart Attendance** helps a teacher check in a class, find students who haven't arrived and export attendance records. Face matching runs on the classroom computer. Students can also check in without enrolling a face.
 
-</div>
+![Illustrated dashboard showing 32 of 36 students present, seven days of attendance and recent check-ins](docs/dashboard.svg)
 
----
+*Dashboard illustration with fictional data. Select **Not checked in** in the app to see the four students still missing from today's list.*
 
-## 🌟 Highlights & Key Features
+## Quick start
 
-- 👤 **Biometric Face Enrollment**: Guided live webcam enrollment capturing multi-angle face samples (grayscale 200x200 normalized).
-- 🧠 **On-Device LBPH Model Training**: Trains the OpenCV Local Binary Patterns Histograms (LBPH) classifier dynamically with one click.
-- 👁️ **Eye-Blink Anti-Spoofing Liveness**: Detects genuine human blinking using Haar Cascade eye tracking to block photo/screen spoof attacks.
-- ⚡ **Auto-Mark Mode**: Instantly marks verified students present with audio chime confirmation when liveness is achieved.
-- 📊 **Real-Time Glassmorphism Dashboard**: Auto-refreshing statistics (total enrolled, attendance rate, present count, recent logs).
-- 📈 **Reports & CSV Export**: Historical search, single-day attendance filtering, and instant CSV downloads with full student names and timestamps.
-- 📱 **Fully Responsive UI**: Modern dark theme built with Tailwind CSS, custom glass panels, and desktop + mobile navigation.
+For a fresh installation on Windows, use Git and Python 3.15. If you already have attendance data, [follow the upgrade steps](docs/operations.md#upgrade-an-existing-installation) first.
 
----
-
-## 📐 Architecture & Tech Stack
-
-| Component | Technology | Description |
-|---|---|---|
-| **Backend Framework** | Flask 3.1.3 | Lightweight, threaded web server |
-| **Authentication** | Flask-Login & Werkzeug | Password hashing & session management |
-| **Database ORM** | Flask-SQLAlchemy & SQLite | Relational schema with auto-foreign key mapping |
-| **Computer Vision** | OpenCV Contrib (`cv2.face`) | Haar Cascades (`frontalface`, `eye_tree`) + LBPH Recognizer |
-| **Anti-Spoofing** | Haar Eye Detection | Tracks eye blink transitions to confirm live human presence |
-| **Frontend** | Jinja2, Tailwind CSS, Glass UI | Responsive dark mode with Web Audio API chimes |
-
----
-
-## 🚀 Quick Start Guide
-
-### 1. Clone & Enter Project Directory
 ```powershell
 git clone https://github.com/Tejasrn252/smart_attendance.git
 cd smart_attendance
+py -3.15 -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe app.py
 ```
 
-### 2. Activate Virtual Environment
+Open [localhost on port 5000](http://127.0.0.1:5000). On a new local database, create the first administrator account and sign in. With the default temporary signing key, restarting the server signs you out. [Configure a persistent key](docs/operations.md#start-on-windows) for regular use.
+
+## Classroom walkthrough
+
+| Task | Where to go |
+| --- | --- |
+| Build the roster | In **Students**, enter a name and a unique roll number. |
+| Enroll a consenting student | Select **Enroll**, capture about ten slightly different views, then select **Train model**. |
+| Check in by camera | Open **Live attendance**, keep one face in view and ask the student to blink. Confirm the displayed name before selecting **Mark present**. |
+| Check in manually | In **Students**, find the student by name or roll number and select **Mark present**. |
+| Review the day | Open **Dashboard** to see recent arrivals or select a day in the chart to open its report. |
+| Export records | In **Reports**, apply the date or student filter and select **Export CSV**. The file includes all matching pages. |
+
+## How it works
+
+- **Recognition.** OpenCV detects a single face, crops a grayscale sample and compares it with the local LBPH model. The blink check looks for eyes to disappear and reappear while the same student stays in view.
+- **Recording.** Flask records the administrator, check-in method and local attendance date. A database constraint prevents a second check-in for the same student on the same day.
+- **Privacy.** The server uses its own webcam. The preview pauses when the page is hidden. **Students → Edit → Remove face data** removes an enrollment while keeping the attendance history.
+
+> [!IMPORTANT]
+> Use this app under supervision. Face matches can be wrong, and a blink alone cannot rule out replay attacks. Auto-mark starts off. Protect the local database, samples and backups with restricted access and encrypted storage.
+
+## Run the tests
+
 ```powershell
-.\venv\Scripts\Activate.ps1
+.\venv\Scripts\python.exe -m unittest -v
+.\venv\Scripts\python.exe -m pip check
 ```
 
-### 3. Install Dependencies
-```powershell
-pip install -r requirements.txt
-```
+The [test suite](test_app.py) uses temporary storage and simulated camera frames. It covers login, enrollment, concurrent check-ins, database upgrades and CSV downloads. Test real recognition quality separately on the classroom webcam.
 
-### 4. Configure Environment
-A default `.env` is configured for local SQLite. You can customize keys:
-```env
-SECRET_KEY=smart-attendance-presentation-key-2026
-DATABASE_URL=sqlite:///attendance.db
-```
+## Project files
 
-### 5. Launch the Server
-```powershell
-python app.py
-```
-Open **`http://127.0.0.1:5000`** in your web browser.
+| File | Responsibility |
+| --- | --- |
+| [app.py](app.py) | Authentication, roster, check-ins, reporting and exports |
+| [camera_service.py](camera_service.py) | Webcam lifecycle, sample capture, model training and blink detection |
+| [models.py](models.py) | Administrator, student and attendance tables |
+| [templates](templates) and [static](static) | Responsive screens, local icons and browser interactions |
+| [serve.py](serve.py) | Single-process Waitress server for a private HTTPS deployment |
 
----
-
-## 🎬 Presentation Demo Flow
-
-1. **Sign In**: Log in using your admin credentials (or click *Register* to create a new admin).
-2. **Dashboard**: Highlight real-time metric cards and enrolled student summary.
-3. **Student Management**: Add a new student (Name + Roll Number).
-4. **Biometric Enrollment**:
-   - Click **Enroll** next to the student.
-   - Click **Capture Sample** 8–10 times while subtly tilting head.
-   - Click **Train Model** (instant LBPH recognizer compilation).
-5. **Live Verification**:
-   - Open **Live Attendance**.
-   - Align face with the camera.
-   - Blink once: watch HUD turn from **Waiting** to **Verified ✅**.
-   - With **Auto-mark** enabled, hearing the success chime confirms attendance!
-6. **Reports**:
-   - Filter by date or view historical records.
-   - Click **Export CSV** to download a spreadsheet.
-
----
-
-## 📁 Clean Project Layout
-
-```text
-smart_attendance/
-├── app.py                  # Core Flask application, auth, APIs, and routes
-├── camera_service.py       # OpenCV video stream, LBPH recognizer & blink detector
-├── config.py               # Flask environment configuration
-├── extensions.py           # Shared SQLAlchemy and LoginManager instances
-├── models.py               # Admin, Student, and Attendance relational models
-├── requirements.txt        # Frozen dependency specifications
-├── .env                    # Runtime environment variables
-├── .gitignore              # Git ignore rules for clean repo maintenance
-├── static/
-│   └── style.css           # Glassmorphism styling, responsive layout, animations
-├── templates/
-│   ├── base.html           # Unified responsive shell (sidebar, mobile drawer, toasts)
-│   ├── auth.html           # Glass login & registration interface
-│   ├── dashboard.html      # Analytics overview & live stats polling
-│   ├── students.html       # Student roster & registration
-│   ├── student_edit.html   # Student profile updater
-│   ├── enroll.html         # Face sample capture & model trainer
-│   ├── live_attendance.html# Real-time webcam HUD & auto-mark terminal
-│   ├── attendance.html     # Comprehensive attendance log table
-│   └── reports.html        # Date-range filtering & CSV export
-├── data/
-│   ├── haarcascades/       # Pretrained frontal face & eye cascade XMLs
-│   ├── faces/              # Grayscale enrollment sample repository
-│   └── model/              # Serialized LBPH model (yml) & label map (json)
-└── instance/
-    └── attendance.db       # SQLite local database
-```
-
----
-
-<div align="center">
-  <sub>Built for seamless live academic presentations & biometric access demonstrations.</sub>
-</div>
+[Installation, backup, deployment and troubleshooting →](docs/operations.md)

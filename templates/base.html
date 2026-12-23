@@ -1,133 +1,55 @@
+{% macro icon(name) -%}
+<svg aria-hidden="true" class="icon"><use href="{{ url_for('static', filename='icons.svg') }}#{{ name }}"/></svg>
+{%- endmacro %}
+{% macro brand() -%}
+<div class="brand"><img src="{{ url_for('static', filename='mark.svg') }}" alt="" width="36" height="36">Smart Attendance</div>
+{%- endmacro %}
+{% macro pager(page) %}
+{% if page.pages > 1 or page.page > 1 %}
+<nav class="pager" aria-label="Pagination">
+  {% if page.has_prev %}<a href="{{ page_link(page.prev_num) }}">{{ icon('back') }} Previous</a>{% endif %}
+  <span>Page {{ page.page }} of {{ page.pages }}</span>
+  {% if page.has_next %}<a href="{{ page_link(page.next_num) }}">Next {{ icon('arrow') }}</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+{% macro flashes() %}
+{% for category, message in get_flashed_messages(with_categories=true) %}
+<div class="notice {{ category }}" role="alert">{{ message }}<button class="plain dismiss" aria-label="Dismiss">{{ icon('close') }}</button></div>
+{% endfor %}
+{% endmacro %}
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ title or 'Smart Attendance System' }}</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📸</text></svg>">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
-  </head>
-  <body class="min-h-screen bg-slate-950 text-slate-100 selection:bg-cyan-500/30 selection:text-cyan-200">
-    <div class="bg-grid"></div>
-
-    <!-- Flash Messages (Toasts) -->
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        <div id="flash-container" class="fixed top-4 right-4 z-50 space-y-3 max-w-sm pointer-events-auto">
-          {% for category, message in messages %}
-            <div class="flash-msg rounded-xl border px-4 py-3 shadow-2xl cursor-pointer backdrop-blur-xl transition-all duration-300 {{ 'border-emerald-400/40 bg-emerald-950/80 text-emerald-100' if category == 'success' else 'border-rose-400/40 bg-rose-950/80 text-rose-100' }}" onclick="this.remove()">
-              <div class="flex items-center gap-2">
-                <span>{{ '✅' if category == 'success' else '⚠️' }}</span>
-                <span class="text-sm font-medium">{{ message }}</span>
-              </div>
-            </div>
-          {% endfor %}
-        </div>
-        <script>
-          setTimeout(() => {
-            document.querySelectorAll('.flash-msg').forEach(el => {
-              el.style.opacity = '0';
-              el.style.transform = 'translateY(-10px)';
-              setTimeout(() => el.remove(), 400);
-            });
-          }, 4500);
-        </script>
-      {% endif %}
-    {% endwith %}
-
-    {% if current_user.is_authenticated %}
-      <!-- Authenticated App Shell -->
-      <div class="relative z-10 flex min-h-screen flex-col lg:flex-row">
-        <!-- Desktop Sidebar -->
-        <aside class="sidebar-desktop hidden w-72 shrink-0 border-r border-white/10 bg-slate-950/80 px-6 py-8 backdrop-blur-2xl lg:flex lg:flex-col justify-between">
-          <div>
-            <div class="brand-mark mb-8">
-              <span class="brand-mark-dot"></span>
-              Smart Attendance
-            </div>
-            <nav class="space-y-2 text-sm">
-              <a class="nav-link {{ 'active' if request.endpoint == 'dashboard' }}" href="{{ url_for('dashboard') }}">
-                <span>📊</span> Dashboard
-              </a>
-              <a class="nav-link {{ 'active' if request.endpoint in ['students', 'edit_student', 'enroll_student'] }}" href="{{ url_for('students') }}">
-                <span>👥</span> Students
-              </a>
-              <a class="nav-link {{ 'active' if request.endpoint == 'live_attendance' }}" href="{{ url_for('live_attendance') }}">
-                <span>📸</span> Live Attendance
-              </a>
-              <a class="nav-link {{ 'active' if request.endpoint == 'attendance' }}" href="{{ url_for('attendance') }}">
-                <span>📋</span> Attendance Records
-              </a>
-              <a class="nav-link {{ 'active' if request.endpoint in ['reports', 'export_reports'] }}" href="{{ url_for('reports') }}">
-                <span>📈</span> Reports
-              </a>
-            </nav>
-          </div>
-
-          <div class="pt-6 border-t border-white/10 space-y-4">
-            <div class="text-xs text-slate-400">
-              <div class="text-slate-400">Signed in as</div>
-              <div class="font-bold text-cyan-300 text-sm truncate">{{ current_user.username }}</div>
-            </div>
-            <a class="nav-link text-rose-300 hover:text-rose-100 hover:bg-rose-500/15" href="{{ url_for('logout') }}">
-              <span>🚪</span> Logout
-            </a>
-          </div>
-        </aside>
-
-        <!-- Mobile Header Bar -->
-        <div class="mobile-header lg:hidden">
-          <div class="brand-mark">
-            <span class="brand-mark-dot"></span>
-            Smart Attendance
-          </div>
-          <button id="mobile-menu-btn" class="mobile-menu-toggle" aria-label="Toggle navigation">
-            <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-          </button>
-        </div>
-
-        <!-- Mobile Drawer Overlay -->
-        <div id="mobile-menu" class="mobile-menu-overlay hidden">
-          <div class="mobile-menu-panel">
-            <div class="flex items-center justify-between mb-8">
-              <div class="brand-mark"><span class="brand-mark-dot"></span> Smart Attendance</div>
-              <button id="mobile-menu-close" class="mobile-menu-toggle" aria-label="Close navigation">
-                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M6 18L18 6"/></svg>
-              </button>
-            </div>
-            <nav class="space-y-2 text-sm">
-              <a class="nav-link {{ 'active' if request.endpoint == 'dashboard' }}" href="{{ url_for('dashboard') }}">📊 Dashboard</a>
-              <a class="nav-link {{ 'active' if request.endpoint in ['students', 'edit_student', 'enroll_student'] }}" href="{{ url_for('students') }}">👥 Students</a>
-              <a class="nav-link {{ 'active' if request.endpoint == 'live_attendance' }}" href="{{ url_for('live_attendance') }}">📸 Live Attendance</a>
-              <a class="nav-link {{ 'active' if request.endpoint == 'attendance' }}" href="{{ url_for('attendance') }}">📋 Attendance Records</a>
-              <a class="nav-link {{ 'active' if request.endpoint in ['reports', 'export_reports'] }}" href="{{ url_for('reports') }}">📈 Reports</a>
-              <a class="nav-link text-rose-300 mt-4" href="{{ url_for('logout') }}">🚪 Logout ({{ current_user.username }})</a>
-            </nav>
-          </div>
-        </div>
-
-        <!-- Main Content Area -->
-        <main class="flex-1 app-shell overflow-y-auto">
-          {% block content %}{% endblock %}
-        </main>
-      </div>
-
-      <script>
-        const mobileMenuBtn = document.getElementById('mobile-menu-btn');
-        const mobileMenuClose = document.getElementById('mobile-menu-close');
-        const mobileMenu = document.getElementById('mobile-menu');
-        if (mobileMenuBtn && mobileMenu && mobileMenuClose) {
-          mobileMenuBtn.addEventListener('click', () => mobileMenu.classList.remove('hidden'));
-          mobileMenuClose.addEventListener('click', () => mobileMenu.classList.add('hidden'));
-          mobileMenu.addEventListener('click', (e) => { if (e.target === mobileMenu) mobileMenu.classList.add('hidden'); });
-        }
-      </script>
-    {% else %}
-      <!-- Public / Guest Shell (Login / Register) -->
-      <div class="relative z-10 min-h-screen">
-        {% block public_content %}{% endblock %}
-      </div>
-    {% endif %}
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{{ title }} · Smart Attendance</title>
+  <link rel="icon" href="{{ url_for('static', filename='mark.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body class="{{ 'workspace' if current_user.is_authenticated else 'guest' }}">
+{% if current_user.is_authenticated %}
+  <a class="skip" href="#main">Skip to content</a>
+  <aside>
+    {{ brand() }}
+    <nav aria-label="Main">
+      {% for route, label, symbol in [('dashboard','Dashboard','dashboard'),('students','Students','students'),('live_attendance','Live attendance','scan'),('attendance','Records','attendance'),('reports','Reports','reports')] %}
+        <a href="{{ url_for(route) }}" {% if request.endpoint == route or route=='students' and request.endpoint in ('edit_student','enroll_student') %}aria-current="page"{% endif %}>{{ icon(symbol) }}{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <form action="{{ url_for('logout') }}" method="post" class="account">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <span class="avatar">{{ current_user.username[0]|upper }}</span>
+      <div><strong>{{ current_user.username }}</strong><small>Administrator</small></div>
+      <button class="plain" title="Sign out" aria-label="Sign out">{{ icon('logout') }}</button>
+    </form>
+  </aside>
+{% endif %}
+<main id="main">
+  {% if current_user.is_authenticated %}{{ flashes() }}{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
 </html>

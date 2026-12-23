@@ -31,3 +31,8 @@ server.log
 .idea/
 .DS_Store
 Thumbs.db
+
+instance/
+*.db-*
+.env.*
+!.env.example

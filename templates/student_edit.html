@@ -1,36 +1,16 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="page-wrap space-y-6">
-  <div class="mx-auto max-w-2xl space-y-6">
-    <div class="page-header">
-      <div>
-        <p class="eyebrow">Student Profile</p>
-        <h1 class="page-title">{{ student.name }}</h1>
-      </div>
-      <a href="{{ url_for('students') }}" class="btn-secondary">← Back to Students</a>
-    </div>
-
-    <section class="panel-card">
-      <h2 class="section-title mb-4">Edit Student Information</h2>
-      <form method="post" class="space-y-4">
-        <div>
-          <label class="mb-1.5 block text-xs font-semibold text-slate-300">Full Name</label>
-          <input name="name" value="{{ student.name }}" title="Student name" placeholder="Student name" class="form-input" required>
-        </div>
-        <div>
-          <label class="mb-1.5 block text-xs font-semibold text-slate-300">Roll Number / Student ID</label>
-          <input name="roll_no" value="{{ student.roll_no }}" title="Roll number" placeholder="Roll number" class="form-input" required>
-        </div>
-        <div class="flex flex-wrap gap-3 pt-2">
-          <button type="submit" class="btn-primary">
-            💾 Save Changes
-          </button>
-          <a href="{{ url_for('students') }}" class="btn-secondary">
-            Cancel
-          </a>
-        </div>
-      </form>
-    </section>
-  </div>
-</div>
+<header><h1>Edit student</h1></header>
+<form class="panel stack narrow" method="post">
+  {% include '_student_fields.html' %}
+  <div class="actions"><button class="primary">Save changes</button><a class="button" href="{{ url_for('students') }}">Cancel</a></div>
+</form>
+<section class="panel narrow removal">
+  <h2>Remove face enrollment</h2>
+  <p>Delete this student’s face samples and rebuild the model. You can still mark attendance manually and view past records.</p>
+  <form method="post" action="{{ url_for('clear_enrollment',student_id=student.id) }}" data-clear="{{ student.name }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="danger">{{ icon('remove') }} Remove face data</button>
+  </form>
+</section>
 {% endblock %}

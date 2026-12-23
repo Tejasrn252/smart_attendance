@@ -1,97 +1,47 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="page-wrap space-y-6">
-  <div class="page-header">
-    <div>
-      <p class="eyebrow">Student Management</p>
-      <h1 class="page-title">Students</h1>
-    </div>
-    <a href="{{ url_for('dashboard') }}" class="btn-secondary">← Dashboard</a>
-  </div>
-
-  <div class="grid gap-6 lg:grid-cols-3">
-    <!-- Add Student Form -->
-    <section class="panel-card lg:col-span-1 h-fit">
-      <h2 class="section-title">Add New Student</h2>
-      <p class="text-xs text-slate-400 mt-1 mb-4">Register student details before face enrollment.</p>
-      <form method="post" class="space-y-4">
-        <div>
-          <label class="mb-1.5 block text-xs font-semibold text-slate-300">Full Name</label>
-          <input name="name" class="form-input" placeholder="e.g. John Doe" required>
-        </div>
-        <div>
-          <label class="mb-1.5 block text-xs font-semibold text-slate-300">Roll Number / Student ID</label>
-          <input name="roll_no" class="form-input" placeholder="e.g. 23BTRCT001" required>
-        </div>
-        <button type="submit" class="btn-primary w-full mt-2">
-          ➕ Register Student
-        </button>
-      </form>
-    </section>
-
-    <!-- Students Table -->
-    <section class="panel-card lg:col-span-2">
-      <div class="flex items-center justify-between mb-4">
-        <div>
-          <h2 class="section-title">Registered Students</h2>
-          <p class="text-xs text-slate-400">{{ students|length }} total students registered</p>
-        </div>
-      </div>
-
-      <div class="table-shell">
-        <div class="table-scroll">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Student</th>
-                <th>Roll No</th>
-                <th>Biometric Status</th>
-                <th class="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for student in students %}
-              <tr>
-                <td class="text-white font-medium">{{ student.name }}</td>
-                <td class="text-slate-300 font-mono text-xs">{{ student.roll_no }}</td>
-                <td>
-                  <div class="flex flex-col gap-1">
-                    <span class="status-pill {{ 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300' if 'Trained' in student.enrollment_status else 'border-amber-400/30 bg-amber-500/10 text-amber-300' }}">
-                      {{ student.enrollment_status }}
-                    </span>
-                    <span class="text-[11px] text-slate-400">
-                      {{ student.sample_count }} sample{{ '' if student.sample_count == 1 else 's' }}
-                    </span>
-                  </div>
-                </td>
-                <td class="text-right">
-                  <div class="inline-flex items-center gap-2">
-                    <a class="btn-secondary !min-h-[2rem] !py-1 !px-2.5 !text-xs !rounded-lg" href="{{ url_for('enroll_student', student_id=student.id) }}">
-                      📸 Enroll
-                    </a>
-                    <a class="btn-secondary !min-h-[2rem] !py-1 !px-2.5 !text-xs !rounded-lg" href="{{ url_for('edit_student', student_id=student.id) }}">
-                      ✏️ Edit
-                    </a>
-                    <form method="post" action="{{ url_for('delete_student', student_id=student.id) }}" onsubmit="return confirm('Delete {{ student.name }} and all associated attendance data?');" class="inline">
-                      <button type="submit" class="btn-danger !min-h-[2rem] !py-1 !px-2.5 !text-xs !rounded-lg">
-                        🗑️
-                      </button>
-                    </form>
-                  </div>
-                </td>
-              </tr>
-              {% else %}
-              <tr>
-                <td colspan="4" class="text-center py-8 text-slate-400">
-                  No students added yet. Use the form on the left to add one.
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </div>
-</div>
+<header><div><p class="eyebrow">Class roster</p><h1>Students</h1></div>
+  <a class="button primary" href="{{ url_for('live_attendance') }}">{{ icon('scan') }} Start check-in</a>
+</header>
+<form class="panel add-form" method="post" id="add" action="{{ url_for('students') }}">
+  {% include '_student_fields.html' %}
+  <button class="primary">{{ icon('plus') }} Add student</button>
+</form>
+<section class="panel">
+  <form method="get" class="filters">
+    <label>Search<input name="q" type="search" maxlength="120" placeholder="Name or roll number" value="{{ request.args.get('q','') }}"></label>
+    <label>Today<select name="status"><option value="">All students</option><option value="pending" {% if request.args.get('status')=='pending' %}selected{% endif %}>Not checked in</option></select></label>
+    <button>{{ icon('search') }} Search</button>
+    {% if request.args %}<a class="button" href="{{ url_for('students') }}">Reset</a>{% endif %}
+  </form>
+  <div class="between"><h2>Roster ({{ page.total }})</h2><small>Manual entries include your username.</small></div>
+  {% if page.items %}
+  <table>
+    <thead><tr><th>Student</th><th>Face enrollment</th><th>Today</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for student in page.items %}
+      <tr>
+        <td data-label="Student"><strong>{{ student.name }}</strong><small>{{ student.roll_no }}</small></td>
+        <td data-label="Enrollment"><span class="pill {{ 'good' if student.trained }}">{{ 'Trained' if student.trained else 'Train model' if student.samples else 'Pending' }}</span><small>{{ student.samples }} samples</small></td>
+        <td data-label="Today">
+          {% if student.id in marked %}<span class="pill good">{{ icon('check') }} Present</span>
+          {% else %}<button class="compact mark" data-name="{{ student.name }}" data-url="{{ url_for('mark_present',student_id=student.id) }}">Mark present</button>{% endif %}
+        </td>
+        <td data-label="Actions">
+          <div class="actions">
+            <a class="button compact" href="{{ url_for('enroll_student',student_id=student.id) }}">Enroll</a>
+            <a class="button compact" href="{{ url_for('edit_student',student_id=student.id) }}">Edit</a>
+            <form method="post" action="{{ url_for('delete_student',student_id=student.id) }}" data-delete="{{ student.name }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button class="plain danger" title="Delete student" aria-label="Delete {{ student.name }}">{{ icon('remove') }}</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">{{ 'No students match these filters.' if request.args else 'Add your first student above to get started.' }}</p>{% endif %}
+  {{ pager(page) }}
+</section>
 {% endblock %}
