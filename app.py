@@ -9,6 +9,9 @@ from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 
 import click
+import cv2
+import numpy as np
+from PIL import Image
 from flask import (Flask, Response, abort, flash, jsonify, redirect, render_template,
                    request, session, url_for)
 from flask_login import current_user, login_required, login_user, logout_user
@@ -27,7 +30,7 @@ app.config.from_object(Config)
 db.init_app(app)
 login_manager.init_app(app)
 login_manager.login_view = "login"
-# This application runs as one process on the computer connected to the webcam.
+# A single process owns the recognizer and serializes changes to its samples.
 roster_lock = threading.RLock()
 auth_lock = threading.Lock()
 failures = defaultdict(deque)
@@ -100,6 +103,8 @@ def csrf_token():
 
 @app.before_request
 def validate_request():
+    if request.endpoint == "browser_frame" and app.config["BROWSER_CAMERA"]:
+        request.max_content_length = 256 * 1024
     if request.method in {"POST", "PUT", "DELETE", "PATCH"}:
         token = request.headers.get("X-CSRF-Token") or request.form.get("_csrf", "")
         expected = session.get("_csrf")
@@ -118,6 +123,9 @@ def protect_response(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
+    if app.config["PRODUCTION"]:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; img-src 'self' blob:; object-src 'none'; "
         "base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
@@ -133,8 +141,15 @@ def local_time(value, fmt="%I:%M %p"):
 
 
 def allow_setup():
-    return (not app.config["PRODUCTION"] and request.remote_addr in {"127.0.0.1", "::1"}
-            and not Admin.query.first())
+    if app.config["PRODUCTION"]:
+        return len(app.config["SETUP_CODE"]) >= 32 and not Admin.query.first()
+    return request.remote_addr in {"127.0.0.1", "::1"} and not Admin.query.first()
+
+
+@app.get("/healthz")
+def health():
+    db.session.execute(text("SELECT 1 FROM admin LIMIT 1"))
+    return jsonify(status="ok")
 
 
 @app.get("/")
@@ -147,6 +162,13 @@ def register():
     if not allow_setup():
         return redirect(url_for("index"))
     if request.method == "POST":
+        if app.config["PRODUCTION"]:
+            supplied = request.form.get("setup_code", "").strip()
+            if login_limited(request.remote_addr):
+                abort(429)
+            if not secrets.compare_digest(supplied.encode(), app.config["SETUP_CODE"].encode()):
+                flash("Invalid setup code.", "error")
+                return render_template("auth.html", setup=True, title="Set up your account"), 403
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         if not username or len(username) > 80 or len(password.strip()) < 12:
@@ -197,6 +219,7 @@ def login():
                 failures.pop(request.remote_addr, None)
             session.clear()
             session.permanent = True
+            session["camera_session"] = secrets.token_hex(16)
             login_user(admin)
             return redirect(url_for("dashboard"))
         flash("Incorrect username or password.", "error")
@@ -390,12 +413,60 @@ def live_attendance():
 @app.get("/camera/live/feed")
 @login_required
 def camera_feed(student_id=None):
+    if app.config["BROWSER_CAMERA"]:
+        abort(404)
     if student_id is not None:
         db.get_or_404(Student, student_id)
     jpeg = camera_service.preview()
     if jpeg is None:
         return jsonify(message=camera_service.current_state().message), 202
     return Response(jpeg, mimetype="image/jpeg")
+
+
+def browser_source(student_id=None):
+    if not app.config["BROWSER_CAMERA"]:
+        return None
+    tab = request.headers.get("X-Camera-Tab", "")
+    if (not session.get("camera_session") or len(tab) != 36
+            or any(c not in "0123456789abcdef-" for c in tab)):
+        abort(400, description="Sign in again and restart the camera.")
+    return (session["camera_session"], tab, student_id)
+
+
+@app.post("/camera/browser/frame")
+@app.post("/camera/browser/<int:student_id>/frame")
+@login_required
+def browser_frame(student_id=None):
+    if not app.config["BROWSER_CAMERA"]:
+        abort(404)
+    source = browser_source(student_id)
+    if request.mimetype != "image/jpeg":
+        abort(400, description="Expected a JPEG camera frame.")
+    try:
+        with Image.open(io.BytesIO(request.get_data()), formats=["JPEG"]) as image:
+            if image.width > 960 or image.height > 960 or min(image.size) < 80:
+                raise ValueError
+            frame = cv2.cvtColor(np.asarray(image.convert("RGB")), cv2.COLOR_RGB2BGR)
+    except (ValueError, OSError, Image.DecompressionBombError):
+        abort(400, description="Invalid camera frame.")
+    with roster_lock:
+        if student_id is not None:
+            db.get_or_404(Student, student_id)
+        state = camera_service.browser_frame(source, frame)
+        if student_id is not None:
+            return jsonify(face_found=state.face_found)
+        return status_payload(state)
+
+
+@app.post("/camera/browser/stop")
+@app.post("/camera/browser/<int:student_id>/stop")
+@login_required
+def browser_stop(student_id=None):
+    if not app.config["BROWSER_CAMERA"]:
+        abort(404)
+    with roster_lock:
+        camera_service.end_browser_stream(browser_source(student_id))
+    return jsonify(ok=True)
 
 
 @app.post("/camera/enroll/<int:student_id>/<any(capture,train):action>")
@@ -406,6 +477,10 @@ def enrollment_action(student_id, action):
             return jsonify(ok=False, message="Student no longer exists."), 404
         try:
             if action == "capture":
+                if app.config["BROWSER_CAMERA"]:
+                    state = camera_service.current_state(browser_source(student_id))
+                    if not state.face_found:
+                        raise ValueError("Wait for one clear face in this preview.")
                 count = camera_service.capture_enrollment_sample(student_id)
                 return jsonify(ok=True, sample_count=count, message="Sample saved. Train the model after your last capture.")
             total = camera_service.train_model(required_student=student_id)
@@ -420,11 +495,16 @@ def enrollment_action(student_id, action):
 @app.get("/api/live-status")
 @login_required
 def live_status():
-    state = camera_service.current_state()
+    return status_payload(camera_service.current_state(browser_source()))
+
+
+def status_payload(state):
     marked = state.student_id is not None and Attendance.query.filter_by(
         student_id=state.student_id, attendance_date=date.today()
     ).first() is not None
-    return jsonify(**asdict(state), marked_today=marked)
+    result = asdict(state)
+    result.pop("roll_no")
+    return jsonify(**result, marked_today=marked)
 
 
 def record_attendance(student_id, method):
@@ -450,9 +530,12 @@ def record_attendance(student_id, method):
 @login_required
 def live_mark():
     with roster_lock:
-        state = camera_service.current_state()
+        state = camera_service.current_state(browser_source())
         if not state.student_id or not state.live or state.student_id != request.form.get("student_id", type=int):
             return jsonify(ok=False, message="Face changed or blink missing. Check the preview and retry."), 409
+        expected = request.form.get("roll_no", "").strip().casefold()
+        if not expected or state.roll_no.casefold() != expected:
+            return jsonify(ok=False, message="Roll number does not match the face. Check the roster."), 409
         return record_attendance(state.student_id, "camera")
 
 

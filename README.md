@@ -7,7 +7,7 @@
   <a href="docs/operations.md">Deployment guide</a>
 </p>
 
-**Smart Attendance** helps a teacher check in a class, find students who haven't arrived and export attendance records. Face matching runs on the classroom computer. Students can also check in without enrolling a face.
+**Smart Attendance** helps a teacher check in a class, find students who haven't arrived and export attendance records. The local version runs recognition on the classroom computer. The [cloud version](docs/operations.md#cloud-deployment) uses a browser webcam and processes frames on a private attendance server. Students can also check in without enrolling a face.
 
 ![Illustrated dashboard showing 32 of 36 students present, seven days of attendance and recent check-ins](docs/dashboard.svg)
 
@@ -33,7 +33,7 @@ Open [localhost on port 5000](http://127.0.0.1:5000). On a new local database, c
 | --- | --- |
 | Build the roster | In **Students**, enter a name and a unique roll number. |
 | Enroll a consenting student | Select **Enroll**, capture about ten slightly different views, then select **Train model**. |
-| Check in by camera | Open **Live attendance**, keep one face in view and ask the student to blink. Confirm the displayed name before selecting **Mark present**. |
+| Check in by camera | Open **Live attendance** and start the camera. Have one student blink. Check the suggested name, enter the roll number from their ID and confirm the check-in. |
 | Check in manually | In **Students**, find the student by name or roll number and select **Mark present**. |
 | Review the day | Open **Dashboard** to see recent arrivals or select a day in the chart to open its report. |
 | Export records | In **Reports**, apply the date or student filter and select **Export CSV**. The file includes all matching pages. |
@@ -42,10 +42,10 @@ Open [localhost on port 5000](http://127.0.0.1:5000). On a new local database, c
 
 - **Recognition.** OpenCV detects a single face, crops a grayscale sample and compares it with the local LBPH model. The blink check looks for eyes to disappear and reappear while the same student stays in view.
 - **Recording.** Flask records the administrator, check-in method and local attendance date. A database constraint prevents a second check-in for the same student on the same day.
-- **Privacy.** The server uses its own webcam. The preview pauses when the page is hidden. **Students → Edit → Remove face data** removes an enrollment while keeping the attendance history.
+- **Privacy.** Browser mode requires camera permission and sends frames over HTTPS. Hiding the page stops capture. **Students → Edit → Remove face data** removes an enrollment while keeping the attendance history.
 
 > [!IMPORTANT]
-> Use this app under supervision. Face matches can be wrong, and a blink alone cannot rule out replay attacks. Auto-mark starts off. Protect the local database, samples and backups with restricted access and encrypted storage.
+> Face matches can be wrong. A blink cannot rule out replay attacks. Automatic marking is disabled. Check the student's ID and use manual attendance when uncertain. Protect the database, samples and backups with restricted access and encrypted storage.
 
 ## Run the tests
 

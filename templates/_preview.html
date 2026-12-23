@@ -1,8 +1,21 @@
 <section class="panel">
-  <div class="between"><h2>Camera preview</h2><button class="compact" id="pause">Pause camera</button></div>
+  <div class="between"><h2>Camera preview</h2><button class="compact" id="pause">{{ 'Start camera' if config.BROWSER_CAMERA else 'Pause camera' }}</button></div>
   <div class="preview">
+    {% if config.BROWSER_CAMERA %}
+    {% set sid = student.id if student is defined else none %}
+    <video id="preview" muted autoplay playsinline hidden
+      data-frame="{{ url_for('browser_frame',student_id=sid) }}"
+      data-stop="{{ url_for('browser_stop',student_id=sid) }}"></video>
+    <div id="camera-message" role="status">Select Start camera and allow camera access in your browser.</div>
+    {% else %}
     <img id="preview" alt="Webcam preview" data-feed="{{ feed }}" hidden>
     <div id="camera-message" role="status">Starting camera…</div>
+    {% endif %}
   </div>
+  {% if config.BROWSER_CAMERA %}
+  {% if student is defined %}<p id="face-guide" role="status"></p>{% endif %}
+  <small>With permission, this camera sends frames over HTTPS to the attendance server for matching. Only captured enrollment samples are saved. Pause to stop sharing.</small>
+  {% else %}
   <small>Uses the webcam on the server computer. Keep one face in view.</small>
+  {% endif %}
 </section>

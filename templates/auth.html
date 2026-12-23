@@ -15,10 +15,13 @@
       <div class="mobile-brand">{{ brand() }}</div>
       <p class="eyebrow">{{ 'First-time setup' if setup else 'Administrator portal' }}</p>
       <h2>{{ 'Create your account' if setup else 'Welcome back' }}</h2>
-      <p>{{ 'Set up the first administrator on this computer.' if setup else 'Sign in to manage your classroom.' }}</p>
+      <p>{{ 'Set up the first classroom administrator.' if setup else 'Sign in to manage your classroom.' }}</p>
       {{ flashes() }}
       <form method="post" class="stack">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        {% if setup and config.PRODUCTION %}
+        <label>Private setup code<input type="password" name="setup_code" autocomplete="off" required minlength="32"></label>
+        {% endif %}
         <label>Username
           <span class="field">{{ icon('user') }}<input name="username" required maxlength="80" autocomplete="username" placeholder="Enter your username" value="{{ request.form.get('username','') }}"></span>
         </label>

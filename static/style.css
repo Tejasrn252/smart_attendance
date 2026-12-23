@@ -126,7 +126,8 @@ td .actions { gap:6px }
 .pill .icon { width:14px }
 .pager { justify-content:center; margin-top:24px }
 .preview { aspect-ratio:4/3; background:#070e18; display:grid; place-items:center; text-align:center; border-radius:12px; overflow:hidden; margin:20px 0 14px; color:var(--sub) }
-.preview img { width:100%; height:100%; object-fit:contain }
+.preview img,.preview video { width:100%; height:100%; object-fit:contain }
+.preview video { transform:scaleX(-1) }
 .preview div { padding:24px }
 .identity { padding:18px; border-radius:12px; background:var(--raised); font-size:1.24rem }
 .toggle { cursor:pointer }

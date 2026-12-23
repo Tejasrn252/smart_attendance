@@ -19,6 +19,8 @@ def session_key(production):
 
 class Config:
     PRODUCTION = os.getenv("APP_ENV") == "production"
+    BROWSER_CAMERA = os.getenv("CAMERA_MODE", "local") == "browser"
+    SETUP_CODE = os.getenv("SETUP_CODE", "")
     SECRET_KEY = session_key(PRODUCTION)
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", "sqlite:///attendance.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False

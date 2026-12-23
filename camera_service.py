@@ -1,4 +1,4 @@
-"""One local webcam, shared by the server's request threads."""
+"""Single-terminal recognition, with either a local or browser camera."""
 import json
 import logging
 import os
@@ -19,7 +19,9 @@ MODEL_PATH = MODEL_DIR / "lbph_model.yml"
 LABELS_PATH = MODEL_DIR / "labels.json"
 CASCADE_DIR = BASE_DIR / "data" / "haarcascades"
 FACE_SIZE = (200, 200)
-CONFIDENCE_THRESHOLD = 75.0
+# LBPH distances are lower for closer matches. Reject ambiguous identities.
+CONFIDENCE_THRESHOLD = 55.0
+MIN_DISTANCE_GAP = 10.0
 FRAME_TTL = 1.5
 IDLE_TIMEOUT = 3.0
 log = logging.getLogger(__name__)
@@ -51,6 +53,7 @@ class AttendanceCameraService:
     def __init__(self):
         self._lock = threading.RLock()
         self._thread = None
+        self._expiry_worker = None
         self._last_request = float("-inf")
         self._capture = None
         self._student_labels = {}
@@ -78,6 +81,7 @@ class AttendanceCameraService:
 
     def _clear_frame(self, message="Starting camera…"):
         self._reset_match()
+        self._source = None
         self._sample = None
         self._jpeg = None
         self._frame_time = float("-inf")
@@ -152,10 +156,53 @@ class AttendanceCameraService:
     def _predict(self, face):
         if self._recognizer is None:
             return None, None
-        label, distance = self._recognizer.predict(face)
+        collector = cv2.face.StandardCollector_create()
+        self._recognizer.predict_collect(face, collector)
+        ranked = collector.getResults(True)
+        if not ranked:
+            return None, None
+        label, distance = ranked[0]
         if label not in self._student_labels or not (0 <= distance <= CONFIDENCE_THRESHOLD):
             return None, None
+        for other, score in ranked[1:]:
+            if other != label:
+                if score - distance < MIN_DISTANCE_GAP:
+                    return None, None
+                break
         return int(label), round(float(distance), 1)
+
+    def browser_frame(self, source, frame):
+        """Never carry a previous tab's blink or sample into another session."""
+        with self._lock:
+            if self._source != source or not self._fresh():
+                self._clear_frame()
+            now = time.monotonic()
+            self._frame_time = float("-inf")
+            state = self._process_frame(frame, now)
+            self._source = source
+            self._latest_state = state
+            self._frame_time = now
+            if self._expiry_worker is None:
+                self._expiry_worker = threading.Thread(target=self._expire_browser_frame, daemon=True)
+                self._expiry_worker.start()
+            return state
+
+    def _expire_browser_frame(self):
+        # Also clean up after a tab crash or network disconnect with no stop request.
+        while True:
+            with self._lock:
+                if self._source is None or not self._fresh():
+                    if self._source is not None:
+                        self._clear_frame()
+                    self._expiry_worker = None
+                    return
+                delay = max(.05, FRAME_TTL - (time.monotonic() - self._frame_time))
+            time.sleep(delay)
+
+    def end_browser_stream(self, source):
+        with self._lock:
+            if source == self._source:
+                self._clear_frame()
 
     def _track_blink(self, student_id, visible, now):
         if self._stable_student_id != student_id:
@@ -263,9 +310,11 @@ class AttendanceCameraService:
                 self._thread.start()
             return self._jpeg if self._fresh() else None
 
-    def current_state(self):
+    def current_state(self, source=None):
         with self._lock:
-            if self._jpeg is not None and not self._fresh():
+            if self._source != source:
+                return DetectionState(message="Waiting for this camera.")
+            if (self._jpeg is not None or source is not None) and not self._fresh():
                 return DetectionState(message="Camera feed interrupted. Waiting for a fresh frame.")
             return self._latest_state
 

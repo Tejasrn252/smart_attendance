@@ -20,6 +20,7 @@ root = Path(sandbox.name).resolve()
 with patch.dict(os.environ, {
     "APP_ENV": "test", "DATABASE_URL": "sqlite:///" + (root / "test.db").as_posix(),
     "ATTENDANCE_DATA_DIR": str(root), "SECRET_KEY": "test-only-" * 5,
+    "CAMERA_MODE": "local", "SETUP_CODE": "",
 }):
     import app as web
     import camera_service as camera
@@ -213,16 +214,84 @@ class AttendanceTests(unittest.TestCase):
         self.sign_in()
         self.student()
         service = camera.camera_service
-        service._latest_state = camera.DetectionState(student_id=1, live=True, face_found=True)
+        service._latest_state = camera.DetectionState(student_id=1, roll_no="CS001", live=True, face_found=True)
         service._jpeg = b"test"
         service._frame_time = time.monotonic() - 3
-        self.assertEqual(self.post("/api/live-mark", student_id=1).status_code, 409)
+        self.assertEqual(self.post("/api/live-mark", student_id=1, roll_no="CS001").status_code, 409)
         service._frame_time = time.monotonic()
         self.assertEqual(self.post("/api/live-mark", student_id=2).status_code, 409)
-        self.assertFalse(self.post("/api/live-mark", student_id=1).json["already_marked"])
+        self.assertEqual(self.post("/api/live-mark", student_id=1).status_code, 409)
+        self.assertEqual(self.post("/api/live-mark", student_id=1, roll_no="CS002").status_code, 409)
+        self.assertFalse(self.post("/api/live-mark", student_id=1, roll_no="CS001").json["already_marked"])
         self.assertTrue(self.client.get("/api/live-status").json["marked_today"])
         with app.app_context():
             self.assertEqual(Attendance.query.one().method, "camera")
+
+    def test_cloud_setup_and_health(self):
+        with patch.dict(app.config, PRODUCTION=True, SETUP_CODE="a"*48, SESSION_COOKIE_SECURE=True):
+            self.assertEqual(self.client.get("/healthz").json, {"status": "ok"})
+            page = self.client.get("/register", base_url="https://localhost")
+            self.assertIn(b"Private setup code", page.data)
+            self.assertIn("Strict-Transport-Security", page.headers)
+            self.assertEqual(self.post("/register", **credentials, confirm_password=password).status_code, 403)
+            self.post("/register", **credentials, confirm_password=password, setup_code="a"*48)
+            self.assertEqual(self.client.get("/register").status_code, 302)
+            with app.app_context():
+                self.assertEqual(Admin.query.count(), 1)
+
+    def test_rejects_weak_or_ambiguous_predictions(self):
+        service = camera.camera_service
+        with patch.object(service, "_student_labels", {1:{}, 2:{}}), \
+                patch.object(service, "_recognizer", Mock()), \
+                patch.object(camera.cv2.face, "StandardCollector_create") as collect:
+            ranked = collect.return_value.getResults
+            ranked.return_value = [(1, 69.0)]
+            self.assertIsNone(service._predict(None)[0])
+            ranked.return_value = [(1, 36.0), (1, 37.0), (2, 42.0)]
+            self.assertIsNone(service._predict(None)[0])
+            ranked.return_value = [(1, 36.0), (1, 37.0), (2, 61.0)]
+            self.assertEqual(service._predict(None)[0], 1)
+
+    @patch.dict(app.config, BROWSER_CAMERA=True)
+    def test_browser_camera_isolation_and_capture(self):
+        self.sign_in()
+        self.student()
+        with self.client.session_transaction() as session:
+            headers = {"X-CSRF-Token":session["_csrf"], "X-Camera-Tab":"1"*36}
+        other = dict(headers, **{"X-Camera-Tab":"2"*36})
+        self.assertIn(b"/camera/browser/frame", self.client.get("/attendance/live").data)
+        self.assertIn(b"/camera/browser/1/frame", self.client.get("/students/1/enroll").data)
+        self.assertEqual(self.client.get("/camera/live/feed").status_code, 404)
+        frame = np.zeros((240, 320, 3), np.uint8)
+        payload = camera.cv2.imencode(".jpg", frame)[1].tobytes()
+
+        def send(path, data=payload):
+            return self.client.post(path, data=data, content_type="image/jpeg", headers=headers)
+
+        endpoint = "/camera/browser/1/frame"
+        self.assertEqual(send(endpoint, b"invalid").status_code, 400)
+        self.assertEqual(send(endpoint, b"x"*270000).status_code, 413)
+        cascade = Mock()
+        cascade.detectMultiScale.return_value = [(20, 20, 120, 120)]
+        service = camera.camera_service
+        with patch.object(service, "_face_cascade", cascade):
+            self.assertTrue(send(endpoint).json["face_found"])
+            capture = "/camera/enroll/1/capture"
+            self.assertEqual(self.client.post(capture, headers=other).status_code, 400)
+            self.assertEqual(self.client.post(capture, headers=headers).json["sample_count"], 1)
+            self.assertEqual(self.client.post("/camera/enroll/1/train", headers=headers).status_code, 200)
+            eyes = Mock()
+            eyes.detectMultiScale.side_effect = [[1], [], [1]]
+            with patch.object(service, "_eye_cascade", eyes):
+                for _ in range(3):
+                    response = send("/camera/browser/frame")
+            self.assertTrue(response.json["live"])
+            self.assertFalse(self.client.get("/api/live-status", headers=other).json["live"])
+            data = {"student_id":1, "roll_no":"CS001"}
+            self.assertEqual(self.client.post("/api/live-mark", headers=other, data=data).status_code, 409)
+            self.assertTrue(self.client.post("/api/live-mark", headers=headers, data=data).json["ok"])
+            self.client.post("/camera/browser/stop", headers=headers)
+            self.assertFalse(self.client.get("/api/live-status", headers=headers).json["live"])
 
     def test_blink_requires_reopening_and_same_identity(self):
         track = camera.camera_service._track_blink

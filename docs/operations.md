@@ -34,14 +34,27 @@ Save the generated value privately as `SECRET_KEY` in `.env`. Development uses a
 
 - **Students** lets you add, search and edit students. Roll numbers must be unique. Use the **Not checked in** filter to find remaining students.
 - For face enrollment, confirm consent, choose **Enroll** and capture about ten well-lit views with small changes of angle. **Train model** rebuilds the recognizer using readable samples across the roster. A new capture requires retraining.
-- In **Live attendance**, have one student face the camera and blink. Verify the displayed identity before selecting **Mark present**. Auto-mark is optional and starts off. Only enable it under supervision after checking recognition quality.
+- In **Live attendance**, have one student face the camera and blink. Check the suggested name, enter their roll number from their ID, and confirm **Mark present**. A mismatch blocks the check-in. Automatic marking is disabled.
 - For a student who declines enrollment or a camera failure, use **Students → Mark present**. Confirm the student’s identity first. Both methods record the administrator and allow one entry per student per local calendar day.
 - **Reports** filters by date and name or roll number. Select **Apply filters** before **Export CSV**. The download includes all matching pages. Times display in the server’s local time zone. Keep the server clock and time zone correct.
 - Use **Students → Edit → Remove face data** to remove an enrollment while keeping history. The trash button deletes the student, samples and all associated attendance records. Both actions affect the active installation. Manage retained backups separately.
 
+## Cloud deployment
+
+The Docker image runs one Waitress process and uses the operator's browser webcam. Begin with an empty volume. Keep existing enrollment images, models, records and secrets on the original computer.
+
+1. Connect the GitHub repository to a Railway service using the Dockerfile. Choose one replica and attach a persistent volume at `/storage`. The container refuses to start without this mount. The default time zone is `Asia/Kolkata`.
+2. Generate a one-time private setup code locally with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Set it as `SETUP_CODE` in the service's private environment. Never put it in Git, a URL or a log. The application generates a separate signing key on the volume.
+3. Deploy, check `/healthz`, then generate an HTTPS domain targeting the service's assigned `PORT` (default 8080). The service must be reachable only through an HTTPS proxy. The health response contains no student information.
+4. Open the HTTPS address, enter the private setup code and create the first administrator. Verify login, remove the environment variable and redeploy with the same volume. Registration closes after the first account. Confirm the account survives the redeployment.
+5. Use test data to verify manual attendance, duplicate handling, exports and sign-out. For camera enrollment, obtain consent to process frames on the server. Select **Start camera** and allow access. Use one active terminal at a time. Changing browser tabs resets the verification state.
+6. Test correct matches, rejection of other people, camera pause and permission denial before classroom use. A browser can send prerecorded frames. Always verify the student and ID in person. Keep manual attendance available.
+
+The volume holds the roster, signing key, face samples and model. Restrict access, configure private backups and verify a restore before relying on the deployment. Do not publish a link until HTTPS, sign-in and access control have been verified.
+
 ## Deployment on one supervised terminal
 
-Use a single server process. All signed-in operators can view the same physical camera on the server and manage the entire roster. Browsers do not supply their own cameras. The server releases the webcam after about three seconds without preview requests. Use separate physical installations and separate data directories for independent cameras.
+Use a single server process. In local mode, all signed-in operators can view the same physical camera on the server and manage the entire roster. The server releases the webcam after about three seconds without preview requests. Use separate physical installations and separate data directories for independent cameras.
 
 1. Install the production dependencies and set a unique private `SECRET_KEY`. Set `APP_ENV=production` in `.env`. Production disables browser registration and requires HTTPS cookies.
 2. If an administrator is needed, provision one locally while the server is stopped. Replace `operator` with the requested username. The command prompts for the password.

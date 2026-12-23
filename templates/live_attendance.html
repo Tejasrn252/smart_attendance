@@ -14,11 +14,13 @@
     <div class="between"><span>Face detected</span><strong id="face">—</strong></div>
     <div class="between"><span>Blink check</span><strong id="blink">Waiting</strong></div>
     <div class="notice" id="message" role="status">Look at the camera and blink once.</div>
-    <label class="toggle"><input id="auto" type="checkbox"> Auto-mark after blink</label>
+    <label>Student’s roll number
+      <input id="expected-roll" maxlength="50" autocomplete="off" placeholder="Enter from their ID card">
+    </label>
     <label class="toggle"><input id="sound" type="checkbox" checked> Confirmation sound</label>
-    <button class="primary" id="mark" disabled>Mark present</button>
+    <button class="primary" id="mark" disabled>Confirm and mark present</button>
     <div id="result" role="status" hidden></div>
-    <small>Check the name before marking. Face matching can make mistakes.</small>
+    <small>Verify the name with the student. If the match is wrong, stop and use the roster.</small>
   </section>
 </div>
 {% endblock %}

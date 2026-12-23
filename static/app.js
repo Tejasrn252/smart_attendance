@@ -1,13 +1,15 @@
 "use strict";
 const byId = id => document.getElementById(id);
 const csrf = document.querySelector('meta[name="csrf-token"]').content;
+const cameraTab = document.querySelector("video#preview") ? crypto.randomUUID() : null;
 
 async function request(url, form = null, timeout = 8000) {
   const options = { signal: AbortSignal.timeout(timeout) };
   if (form) {
     options.method = "POST";
     options.headers = { "X-CSRF-Token": csrf };
-    options.body = new URLSearchParams(form);
+    if (cameraTab) options.headers["X-Camera-Tab"] = cameraTab;
+    options.body = form instanceof Blob ? form : new URLSearchParams(form);
   }
   const response = await fetch(url, options);
   if (response.status === 401 || response.status === 403) {
@@ -99,8 +101,10 @@ function dashboard() {
 function camera() {
   const preview = byId("preview"), pause = byId("pause"), result = byId("result");
   const capture = byId("capture"), train = byId("train"), mark = byId("mark");
-  let paused = false, connected = false, busy = false, version = 0;
-  let candidate = null, objectUrl = null, audio, retryAfter = 0;
+  const expectedRoll = byId("expected-roll");
+  const canvas = document.createElement("canvas");
+  let paused = Boolean(cameraTab), connected = false, busy = false, version = 0;
+  let candidate = null, objectUrl = null, audio;
   const active = () => !paused && !document.hidden;
 
   function controls() {
@@ -108,7 +112,7 @@ function camera() {
       capture.disabled = busy || !connected;
       train.disabled = busy || !byId("progress").value;
     } else {
-      mark.disabled = busy || !connected || !candidate;
+      mark.disabled = busy || !connected || !candidate || !expectedRoll?.value.trim();
     }
   }
 
@@ -137,8 +141,68 @@ function camera() {
     pause.textContent = paused ? "Resume camera" : "Pause camera";
     clear(active() ? "Starting camera…" : "Camera paused");
   }
-  pause.onclick = () => { paused = !paused; toggle(); };
-  document.addEventListener("visibilitychange", toggle);
+  function stopBrowser(message = "Camera paused") {
+    paused = true;
+    version++;
+    preview.srcObject?.getTracks().forEach(track => track.stop());
+    preview.srcObject = null;
+    pause.disabled = false;
+    pause.textContent = "Start camera";
+    clear(message);
+    request(preview.dataset.stop, {}).catch(() => {});
+  }
+
+  async function startBrowser() {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return clear("Camera access needs HTTPS and a supported browser.");
+    }
+    const current = ++version;
+    pause.disabled = true;
+    clear("Waiting for camera permission…");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {facingMode: "user", width: {ideal: 640}, height: {ideal: 480}}, audio: false
+      });
+      if (document.hidden || current !== version) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      preview.srcObject = stream;
+      await preview.play();
+      if (current !== version) return;
+      paused = false;
+      pause.disabled = false;
+      pause.textContent = "Pause camera";
+      stream.getVideoTracks()[0].onended = () => stopBrowser("Camera disconnected.");
+      preview.hidden = false;
+      byId("camera-message").hidden = true;
+      upload(current);
+    } catch {
+      if (current === version) stopBrowser("Camera unavailable. Allow access or close other camera apps.");
+    }
+  }
+
+  async function upload(current) {
+    if (!active() || current !== version) return;
+    try {
+      const ratio = Math.min(1, 640 / Math.max(preview.videoWidth, preview.videoHeight));
+      canvas.width = Math.round(preview.videoWidth * ratio);
+      canvas.height = Math.round(preview.videoHeight * ratio);
+      canvas.getContext("2d").drawImage(preview, 0, 0, canvas.width, canvas.height);
+      const jpeg = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", .82));
+      if (!active() || current !== version) return;
+      if (!jpeg) throw new Error("Camera encoding failed.");
+      const data = await request(preview.dataset.frame, jpeg, 4500);
+      if (!active() || current !== version) return;
+      connected = capture ? data.face_found : true;
+      if (mark && !busy) showStatus(data);
+      if (capture) byId("face-guide").textContent = connected ? "One face in view" : "Center one face to enable capture.";
+      controls();
+      setTimeout(() => upload(current), 65);
+    } catch {
+      if (current === version) stopBrowser("Camera connection interrupted. Start the camera to reconnect.");
+    }
+  }
 
   async function frames() {
     const current = version;
@@ -202,17 +266,18 @@ function camera() {
   }
 
   async function submit() {
-    if (!candidate || busy || !active()) return;
+    if (!candidate || busy || !active() || !expectedRoll?.value.trim()) return;
+    // Keep the preview running. A modal would freeze frame uploads while the match expires.
     busy = true;
     controls();
     const current = version;
     try {
-      const data = await request("/api/live-mark", {student_id: candidate});
+      const data = await request("/api/live-mark", {student_id: candidate, roll_no: expectedRoll.value});
       if (current !== version) return;
       notify(data.message, true);
+      expectedRoll.value = "";
       if (!data.already_marked) chime();
     } catch (error) {
-      retryAfter = Date.now() + 3000;
       if (current === version) notify(error.message, false);
     } finally {
       busy = false;
@@ -221,20 +286,23 @@ function camera() {
     }
   }
 
+  function showStatus(data) {
+      byId("name").textContent = data.name || (data.face_found ? "No match" : "Looking for a face…");
+      byId("roll").textContent = data.student_id ? "Suggested match" : "";
+      byId("face").textContent = data.face_found ? "Yes" : "No";
+      byId("blink").textContent = data.live ? "Passed" : "Waiting";
+      byId("message").textContent = data.marked_today ? "Already present today." : data.message;
+      candidate = data.live && !data.marked_today ? data.student_id : null;
+      controls();
+  }
+
   async function status() {
     const current = version;
     try {
       if (!connected || busy || !active()) return;
       const data = await request("/api/live-status", null, 2500);
       if (!connected || busy || current !== version) return;
-      byId("name").textContent = data.name || (data.face_found ? "No match" : "Looking for a face…");
-      byId("roll").textContent = data.roll_no;
-      byId("face").textContent = data.face_found ? "Yes" : "No";
-      byId("blink").textContent = data.live ? "Passed" : "Waiting";
-      byId("message").textContent = data.marked_today ? "Already present today." : data.message;
-      candidate = data.live && !data.marked_today ? data.student_id : null;
-      controls();
-      if (candidate && byId("auto").checked && Date.now() > retryAfter) await submit();
+      showStatus(data);
     } catch {
       if (current === version) clear("Status unavailable. Reconnecting…");
     } finally {
@@ -246,9 +314,18 @@ function camera() {
     train.onclick = () => enroll(train);
   } else {
     mark.onclick = submit;
-    status();
+    expectedRoll?.addEventListener("input", controls);
+    if (!cameraTab) status();
   }
-  frames();
+  if (cameraTab) {
+    pause.onclick = () => paused ? startBrowser() : stopBrowser();
+    document.addEventListener("visibilitychange", () => { if (document.hidden) stopBrowser(); });
+    window.addEventListener("pagehide", () => stopBrowser());
+  } else {
+    pause.onclick = () => { paused = !paused; toggle(); };
+    document.addEventListener("visibilitychange", toggle);
+    frames();
+  }
 }
 
 if (byId("today")) dashboard();
