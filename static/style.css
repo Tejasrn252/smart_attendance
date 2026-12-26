@@ -127,6 +127,8 @@ td .actions { gap:6px }
 .pager { justify-content:center; margin-top:24px }
 .preview { aspect-ratio:4/3; background:#070e18; display:grid; place-items:center; text-align:center; border-radius:12px; overflow:hidden; margin:20px 0 14px; color:var(--sub) }
 .preview img,.preview video { width:100%; height:100%; object-fit:contain }
+.camera-source { margin:18px 0 8px }
+.camera-source select { text-overflow:ellipsis }
 .preview video { transform:scaleX(-1) }
 .preview div { padding:24px }
 .identity { padding:18px; border-radius:12px; background:var(--raised); font-size:1.24rem }

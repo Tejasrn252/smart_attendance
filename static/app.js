@@ -1,7 +1,7 @@
 "use strict";
 const byId = id => document.getElementById(id);
 const csrf = document.querySelector('meta[name="csrf-token"]').content;
-const cameraTab = document.querySelector("video#preview") ? crypto.randomUUID() : null;
+let cameraTab = document.querySelector("video#preview") ? crypto.randomUUID() : null;
 
 async function request(url, form = null, timeout = 8000) {
   const options = { signal: AbortSignal.timeout(timeout) };
@@ -125,6 +125,7 @@ function camera() {
     preview.removeAttribute("src");
     byId("camera-message").hidden = false;
     byId("camera-message").textContent = message;
+    if (capture && cameraTab) byId("face-guide").textContent = "";
     if (mark) {
       byId("face").textContent = "—";
       byId("name").textContent = "Waiting for camera";
@@ -141,44 +142,116 @@ function camera() {
     pause.textContent = paused ? "Resume camera" : "Pause camera";
     clear(active() ? "Starting camera…" : "Camera paused");
   }
+  const source = byId("camera-source");
+  const preference = "attendance.webcam";
+  let preferred = "", opening = false, listing = 0;
+
+  function resetButton() {
+    opening = false;
+    pause.textContent = source.disabled ? "Show cameras" : "Start camera";
+    pause.disabled = !source.disabled && !source.value;
+  }
+
   function stopBrowser(message = "Camera paused") {
+    const sharing = !paused;
     paused = true;
     version++;
+    listing++;
     preview.srcObject?.getTracks().forEach(track => track.stop());
     preview.srcObject = null;
-    pause.disabled = false;
-    pause.textContent = "Start camera";
+    resetButton();
     clear(message);
-    request(preview.dataset.stop, {}).catch(() => {});
+    if (sharing) request(preview.dataset.stop, {}).catch(() => {});
+  }
+
+  function cameraError(error) {
+    switch (error.name) {
+      case "NotAllowedError":
+        return "Camera access blocked. Allow Camera in this site's browser permissions, then try again.";
+      case "NotFoundError":
+      case "OverconstrainedError":
+        return "Selected webcam unavailable. Reconnect it or choose another camera.";
+      case "NotReadableError":
+      case "AbortError":
+        return "Cannot open the webcam. Close other camera apps or choose another camera.";
+      default:
+        return "Camera unavailable. Check device permissions and try again.";
+    }
+  }
+
+  // Permission may be required to see camera names. Never upload the probe.
+  async function listCameras(ask = false) {
+    const current = ++listing;
+    let probe;
+    if (ask) {
+      opening = true;
+      pause.disabled = true;
+      clear("Allow camera access to list your webcams.");
+    }
+    try {
+      if (ask) probe = await navigator.mediaDevices.getUserMedia({video:true, audio:false});
+      const devices = (await navigator.mediaDevices.enumerateDevices())
+        .filter(device => device.kind === "videoinput" && device.deviceId);
+      if (current !== listing || document.hidden) return;
+      const choice = source.value || preferred;
+      const available = devices.some(device => device.deviceId === choice);
+      if (!paused && !available) stopBrowser("Camera disconnected.");
+      source.replaceChildren(new Option(devices.length ? "Choose a webcam" : "Allow access to list webcams", ""));
+      devices.forEach((device, i) => source.add(new Option(device.label || "Camera " + (i+1), device.deviceId)));
+      source.disabled = !devices.length;
+      if (available) source.value = choice;
+      if (!paused) return;
+      if (!devices.length) clear(ask ? "No webcam found. Connect one and try again." : "Select Show cameras and allow camera access.");
+      else if (available) clear("Select Start camera to use the selected webcam.");
+      else clear(choice ? "Previous webcam unavailable. Choose a camera to continue." : "Choose your webcam above, then select Start camera.");
+      resetButton();
+    } catch (error) {
+      if (current === listing && paused) {
+        clear(cameraError(error));
+        resetButton();
+      }
+    } finally {
+      probe?.getTracks().forEach(track => track.stop());
+    }
   }
 
   async function startBrowser() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      return clear("Camera access needs HTTPS and a supported browser.");
-    }
+    const id = source.value;
+    if (source.disabled || !id) return listCameras(true);
+    listing++;
     const current = ++version;
+    opening = true;
     pause.disabled = true;
-    clear("Waiting for camera permission…");
+    clear("Opening the selected webcam.");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: {facingMode: "user", width: {ideal: 640}, height: {ideal: 480}}, audio: false
+        video: {deviceId:{exact:id}, width:{ideal:640}, height:{ideal:480}}, audio:false
       });
-      if (document.hidden || current !== version) {
-        stream.getTracks().forEach(track => track.stop());
+      const track = stream.getVideoTracks()[0];
+      const actual = track?.getSettings().deviceId;
+      if (document.hidden || current !== version || !track || (actual && actual !== id)) {
+        stream.getTracks().forEach(t => t.stop());
+        if (current === version) stopBrowser("Selected webcam unavailable. Choose another camera.");
         return;
       }
+      track.onended = () => {
+        if (current === version) stopBrowser("Camera disconnected. Reconnect it or choose another camera.");
+      };
       preview.srcObject = stream;
       await preview.play();
       if (current !== version) return;
-      paused = false;
+      // Do not carry over blink or capture state from the previous webcam.
+      cameraTab = crypto.randomUUID();
+      preferred = id;
+      try { localStorage.setItem(preference, id); } catch { /* Storage disabled */ }
+      paused = opening = false;
       pause.disabled = false;
       pause.textContent = "Pause camera";
-      stream.getVideoTracks()[0].onended = () => stopBrowser("Camera disconnected.");
       preview.hidden = false;
       byId("camera-message").hidden = true;
       upload(current);
-    } catch {
-      if (current === version) stopBrowser("Camera unavailable. Allow access or close other camera apps.");
+    } catch (error) {
+      if (current === version) stopBrowser(cameraError(error));
     }
   }
 
@@ -318,9 +391,23 @@ function camera() {
     if (!cameraTab) status();
   }
   if (cameraTab) {
+    const media = navigator.mediaDevices;
+    if (!media?.getUserMedia || !media.enumerateDevices) {
+      pause.disabled = true;
+      return clear("Camera access needs HTTPS and a supported browser.");
+    }
+    try { preferred = localStorage.getItem(preference) || ""; } catch { /* Storage disabled */ }
+    source.onchange = () => stopBrowser(source.value ? "Select Start camera to use the selected webcam." : "Choose your webcam above.");
     pause.onclick = () => paused ? startBrowser() : stopBrowser();
-    document.addEventListener("visibilitychange", () => { if (document.hidden) stopBrowser(); });
+    media.addEventListener?.("devicechange", () => {
+      if (!document.hidden && !opening) return listCameras();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) stopBrowser();
+      else listCameras();
+    });
     window.addEventListener("pagehide", () => stopBrowser());
+    listCameras();
   } else {
     pause.onclick = () => { paused = !paused; toggle(); };
     document.addEventListener("visibilitychange", toggle);

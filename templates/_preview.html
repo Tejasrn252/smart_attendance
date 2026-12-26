@@ -1,12 +1,20 @@
 <section class="panel">
-  <div class="between"><h2>Camera preview</h2><button class="compact" id="pause">{{ 'Start camera' if config.BROWSER_CAMERA else 'Pause camera' }}</button></div>
+  <div class="between"><h2>Camera preview</h2><button class="{{ 'primary' if config.BROWSER_CAMERA else 'compact' }}" id="pause">{{ 'Show cameras' if config.BROWSER_CAMERA else 'Pause camera' }}</button></div>
+  {% if config.BROWSER_CAMERA %}
+  <label class="camera-source">Camera source
+    <select id="camera-source" disabled aria-describedby="camera-help">
+      <option value="">Allow access to list webcams</option>
+    </select>
+  </label>
+  <small id="camera-help">Your camera choice is remembered in this browser. Changing it stops the preview.</small>
+  {% endif %}
   <div class="preview">
     {% if config.BROWSER_CAMERA %}
     {% set sid = student.id if student is defined else none %}
     <video id="preview" muted autoplay playsinline hidden
       data-frame="{{ url_for('browser_frame',student_id=sid) }}"
       data-stop="{{ url_for('browser_stop',student_id=sid) }}"></video>
-    <div id="camera-message" role="status">Select Start camera and allow camera access in your browser.</div>
+    <div id="camera-message" role="status">Select Show cameras and allow access. Choose your webcam before starting.</div>
     {% else %}
     <img id="preview" alt="Webcam preview" data-feed="{{ feed }}" hidden>
     <div id="camera-message" role="status">Starting camera…</div>

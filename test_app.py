@@ -259,8 +259,12 @@ class AttendanceTests(unittest.TestCase):
         with self.client.session_transaction() as session:
             headers = {"X-CSRF-Token":session["_csrf"], "X-Camera-Tab":"1"*36}
         other = dict(headers, **{"X-Camera-Tab":"2"*36})
-        self.assertIn(b"/camera/browser/frame", self.client.get("/attendance/live").data)
-        self.assertIn(b"/camera/browser/1/frame", self.client.get("/students/1/enroll").data)
+        for page, endpoint in [("/attendance/live", "/camera/browser/frame"),
+                               ("/students/1/enroll", "/camera/browser/1/frame")]:
+            html = self.client.get(page).data
+            self.assertIn(endpoint.encode(), html)
+            self.assertIn(b'<select id="camera-source"', html)
+            self.assertIn(b'Show cameras', html)
         self.assertEqual(self.client.get("/camera/live/feed").status_code, 404)
         frame = np.zeros((240, 320, 3), np.uint8)
         payload = camera.cv2.imencode(".jpg", frame)[1].tobytes()
